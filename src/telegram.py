@@ -4,13 +4,36 @@ import os
 import requests
 
 
+_CHAT = None
+
+
+def chat_id():
+    """Usa TELEGRAM_CHAT_ID si existe; si no, lo averigua solo del último mensaje que le escribiste al bot."""
+    global _CHAT
+    if _CHAT:
+        return _CHAT
+    c = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not c:
+        r = _api("getUpdates")
+        for u in reversed(r.json().get("result", [])):
+            m = u.get("message") or u.get("channel_post") or {}
+            if m.get("chat", {}).get("id"):
+                c = str(m["chat"]["id"])
+                break
+        if not c:
+            raise RuntimeError("No encuentro tu chat: abre tu bot en Telegram y escríbele 'hola'.")
+        print("   chat id encontrado automáticamente")
+    _CHAT = c
+    return c
+
+
 def _api(metodo, **kw):
     tok = os.environ["TELEGRAM_BOT_TOKEN"]
     return requests.post(f"https://api.telegram.org/bot{tok}/{metodo}", timeout=300, **kw)
 
 
 def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url):
-    chat = os.environ["TELEGRAM_CHAT_ID"]
+    chat = chat_id()
     with open(ruta, "rb") as f:
         r = _api("sendVideo", data={"chat_id": chat, "supports_streaming": "true",
                                     "caption": titulo[:200]},
@@ -24,4 +47,4 @@ def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url):
 
 
 def enviar_texto(txt):
-    _api("sendMessage", data={"chat_id": os.environ["TELEGRAM_CHAT_ID"], "text": txt[:4000]})
+    _api("sendMessage", data={"chat_id": chat_id(), "text": txt[:4000]})

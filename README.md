@@ -7,6 +7,6 @@ Cada día, 3 veces (07:00, 14:00 y 20:00 hora de Paraguay), GitHub Actions:
 4. Manda cada video + título + descripción + hashtags a tu Telegram para publicarlo.
 
 Secretos necesarios (Settings > Secrets and variables > Actions):
-`GEMINI_API_KEY`, `PEXELS_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
+`GEMINI_API_KEY`, `PEXELS_API_KEY`, `TELEGRAM_BOT_TOKEN` (y opcional `TELEGRAM_CHAT_ID`: si falta, se detecta solo)
 
 Prueba manual: pestaña Actions > "Videos de noticias" > Run workflow.
