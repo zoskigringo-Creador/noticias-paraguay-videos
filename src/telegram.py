@@ -19,15 +19,22 @@ def chat_id():
     if not c:
         r = _api("getUpdates")
         datos = r.json()
-        print(f"   getUpdates -> ok={datos.get('ok')} mensajes={len(datos.get('result', []))} {datos.get('description', '')}")
-        for u in reversed(datos.get("result", [])):
-            m = u.get("message") or u.get("channel_post") or {}
-            if m.get("chat", {}).get("id"):
-                c = str(m["chat"]["id"])
-                break
+        res = datos.get("result", [])
+        print(f"   getUpdates -> ok={datos.get('ok')} eventos={len(res)} {datos.get('description', '')}")
+        chats = []  # (chat_id, tipo)
+        for u in res:
+            for clave in ("message", "channel_post", "my_chat_member", "edited_message"):
+                ch = (u.get(clave) or {}).get("chat")
+                if ch and ch.get("id") is not None:
+                    chats.append((str(ch["id"]), ch.get("type", "private")))
+        # preferir grupos / canales sobre el chat privado
+        grupos = [x for x in chats if x[1] in ("group", "supergroup", "channel")]
+        elegido = (grupos or chats)
+        if elegido:
+            c = elegido[-1][0]
+            print(f"   chat encontrado ({elegido[-1][1]})")
         if not c:
-            raise RuntimeError("No encuentro tu chat: abre tu bot en Telegram y escríbele 'hola'.")
-        print("   chat id encontrado automáticamente")
+            raise RuntimeError("No encuentro el chat: agrega el bot al grupo, hazlo administrador y escribe un mensaje en el grupo.")
         try:
             open(guardado, "w").write(c)
         except Exception:
