@@ -13,6 +13,9 @@ def chat_id():
     if _CHAT:
         return _CHAT
     c = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    guardado = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "chat_id.txt")
+    if not c and os.path.exists(guardado):
+        c = open(guardado).read().strip()
     if not c:
         r = _api("getUpdates")
         for u in reversed(r.json().get("result", [])):
@@ -23,6 +26,10 @@ def chat_id():
         if not c:
             raise RuntimeError("No encuentro tu chat: abre tu bot en Telegram y escríbele 'hola'.")
         print("   chat id encontrado automáticamente")
+        try:
+            open(guardado, "w").write(c)
+        except Exception:
+            pass
     _CHAT = c
     return c
 

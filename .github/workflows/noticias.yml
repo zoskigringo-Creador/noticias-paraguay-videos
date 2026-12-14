@@ -64,5 +64,5 @@ jobs:
         run: |
           git config user.name "bot-noticias"
           git config user.email "bot@users.noreply.github.com"
-          git add data/publicadas.json
+          git add data/publicadas.json data/chat_id.txt 2>/dev/null || git add data/publicadas.json
           git diff --cached --quiet || (git commit -m "historial de noticias" && git pull --rebase -q && git push)
