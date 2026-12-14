@@ -23,18 +23,18 @@ FUENTES = [
         "nombre": "Última Hora",
         "home": "https://www.ultimahora.com/",
         "deportes": "https://d10.ultimahora.com/",
-        "rss": ["https://www.ultimahora.com/rss"],
+        "rss": [],
     },
     {
         "nombre": "Telefuturo",
         "home": "https://www.telefuturo.com.py/",
-        "deportes": "https://www.telefuturo.com.py/deportes",
+        "deportes": None,
         "rss": [],
     },
     {
         "nombre": "La Nación",
         "home": "https://www.lanacion.com.py/",
-        "deportes": "https://www.lanacion.com.py/deportes/",
+        "deportes": None,
         "rss": ["https://www.lanacion.com.py/arc/outboundfeeds/rss/?outputType=xml"],
     },
 ]

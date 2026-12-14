@@ -18,7 +18,9 @@ def chat_id():
         c = open(guardado).read().strip()
     if not c:
         r = _api("getUpdates")
-        for u in reversed(r.json().get("result", [])):
+        datos = r.json()
+        print(f"   getUpdates -> ok={datos.get('ok')} mensajes={len(datos.get('result', []))} {datos.get('description', '')}")
+        for u in reversed(datos.get("result", [])):
             m = u.get("message") or u.get("channel_post") or {}
             if m.get("chat", {}).get("id"):
                 c = str(m["chat"]["id"])
@@ -35,7 +37,7 @@ def chat_id():
 
 
 def _api(metodo, **kw):
-    tok = os.environ["TELEGRAM_BOT_TOKEN"]
+    tok = os.environ["TELEGRAM_BOT_TOKEN"].strip()
     return requests.post(f"https://api.telegram.org/bot{tok}/{metodo}", timeout=300, **kw)
 
 
@@ -55,3 +57,13 @@ def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url):
 
 def enviar_texto(txt):
     _api("sendMessage", data={"chat_id": chat_id(), "text": txt[:4000]})
+
+
+def verificar():
+    """Comprueba que el token sirva. Devuelve el nombre del bot o lanza error claro."""
+    r = _api("getMe")
+    d = r.json()
+    if not d.get("ok"):
+        raise RuntimeError(f"El TELEGRAM_BOT_TOKEN no es válido ({d.get('description')}). Revisa el secreto en GitHub.")
+    print("   bot de Telegram:", d["result"].get("username"))
+    return d["result"].get("username")

@@ -46,6 +46,10 @@ def main():
     tanda = a.tanda or tanda_actual()
     print(f"=== Tanda: {tanda} | videos: {a.cantidad} ===")
 
+    if not a.sin_telegram:
+        telegram.verificar()
+        telegram.chat_id()
+
     hist = cargar_hist()
     todas = [n for n in noticias.recolectar() if n["url"] not in hist]
     if len(todas) < 3:
@@ -95,7 +99,10 @@ def main():
 
     print(f"\nListo: {ok}/{len(elegidas)} videos")
     if not a.sin_telegram:
-        telegram.enviar_texto(f"Tanda de {tanda}: {ok} de {len(elegidas)} videos listos.")
+        try:
+            telegram.enviar_texto(f"Tanda de {tanda}: {ok} de {len(elegidas)} videos listos.")
+        except Exception as e:
+            print("   ! no pude enviar el resumen:", e)
     if ok == 0:
         sys.exit(1)
 
