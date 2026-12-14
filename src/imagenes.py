@@ -22,26 +22,45 @@ def _tarjeta(ruta, i):
     return ruta
 
 
+def _pixabay(q, key):
+    """Devuelve lista de (id, url) de fotos verticales de Pixabay."""
+    try:
+        r = requests.get("https://pixabay.com/api/", params={
+            "key": key, "q": q, "image_type": "photo", "orientation": "vertical",
+            "per_page": 20, "safesearch": "true", "min_height": 1000}, timeout=25)
+        if r.status_code != 200:
+            print("   ! Pixabay", r.status_code, r.text[:150]); return []
+        return [("px%s" % h["id"], h.get("largeImageURL") or h["webformatURL"]) for h in r.json().get("hits", [])]
+    except Exception as e:
+        print("   ! Pixabay:", e); return []
+
+
+def _pexels(q, key):
+    try:
+        r = requests.get(PEXELS_URL, headers={"Authorization": key},
+                         params={"query": q, "orientation": "portrait", "per_page": 8, "size": "medium"}, timeout=25)
+        fotos = r.json().get("photos", []) if r.status_code == 200 else []
+        return [("pe%s" % f["id"], f["src"].get("large2x") or f["src"]["large"]) for f in fotos]
+    except Exception as e:
+        print("   ! Pexels:", e); return []
+
+
 def buscar(consultas, carpeta, cantidad):
     os.makedirs(carpeta, exist_ok=True)
-    key = os.getenv("PEXELS_API_KEY")
+    kpix = os.getenv("PIXABAY_API_KEY")
+    kpex = os.getenv("PEXELS_API_KEY")
     rutas, usados = [], set()
-    for q in consultas + ["city street latin america", "news broadcast studio"]:
-        if len(rutas) >= cantidad or not key:
+    for q in consultas + ["city street", "news"]:
+        if len(rutas) >= cantidad or not (kpix or kpex):
             break
-        try:
-            r = requests.get(PEXELS_URL, headers={"Authorization": key},
-                             params={"query": q, "orientation": "portrait", "per_page": 8, "size": "medium"}, timeout=25)
-            fotos = r.json().get("photos", []) if r.status_code == 200 else []
-        except Exception as e:
-            print("   ! Pexels:", e); fotos = []
-        random.shuffle(fotos)
-        for f in fotos:
-            if f["id"] in usados:
+        cand = (_pixabay(q, kpix) if kpix else []) + (_pexels(q, kpex) if kpex and not kpix else [])
+        random.shuffle(cand)
+        for idf, url in cand:
+            if idf in usados:
                 continue
-            usados.add(f["id"])
+            usados.add(idf)
             try:
-                data = requests.get(f["src"].get("large2x") or f["src"]["large"], timeout=40).content
+                data = requests.get(url, timeout=40).content
                 p = os.path.join(carpeta, f"img{len(rutas)}.jpg")
                 open(p, "wb").write(data)
                 Image.open(p).verify()
