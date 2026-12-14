@@ -1,0 +1,5 @@
+__pycache__/
+salida/
+tmp/
+*.mp3
+*.mp4

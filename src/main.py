@@ -1,0 +1,104 @@
+"""Genera una tanda de videos de noticias de Paraguay y los manda a Telegram."""
+import argparse
+import json
+import os
+import shutil
+import sys
+import traceback
+from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.dirname(__file__))
+
+import config
+import ia
+import imagenes
+import noticias
+import render
+import telegram
+import voz
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HIST = os.path.join(RAIZ, "data", "publicadas.json")
+
+
+def cargar_hist():
+    try:
+        return json.load(open(HIST))
+    except Exception:
+        return []
+
+
+def guardar_hist(h):
+    json.dump(h[-400:], open(HIST, "w"), indent=0, ensure_ascii=False)
+
+
+def tanda_actual():
+    h = datetime.now(timezone.utc).hour  # Paraguay = UTC-3
+    return "manana" if h < 14 else ("tarde" if h < 21 else "noche")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--tanda", default=None, choices=["manana", "tarde", "noche"])
+    ap.add_argument("--cantidad", type=int, default=config.CANTIDAD_POR_TANDA)
+    ap.add_argument("--sin-telegram", action="store_true")
+    a = ap.parse_args()
+    tanda = a.tanda or tanda_actual()
+    print(f"=== Tanda: {tanda} | videos: {a.cantidad} ===")
+
+    hist = cargar_hist()
+    todas = [n for n in noticias.recolectar() if n["url"] not in hist]
+    if len(todas) < 3:
+        msg = "No pude leer suficientes noticias (revisa los logs de GitHub Actions)."
+        print(msg)
+        if not a.sin_telegram:
+            telegram.enviar_texto("⚠️ " + msg)
+        sys.exit(1)
+
+    tend = noticias.tendencias()
+    print("Tendencias:", tend[:8])
+    elegidas = ia.elegir(todas, tend, a.cantidad)
+    print("Elegidas:")
+    for n in elegidas:
+        print(f"  - {'[F] ' if n['futbol'] else ''}{n['fuente']}: {n['titulo']}")
+
+    salida = os.path.join(RAIZ, "salida")
+    shutil.rmtree(salida, ignore_errors=True)
+    os.makedirs(salida)
+    ok = 0
+    for i, n in enumerate(elegidas, 1):
+        print(f"\n--- Video {i}/{len(elegidas)}: {n['titulo']}")
+        tmp = os.path.join(RAIZ, "tmp", f"v{i}")
+        shutil.rmtree(tmp, ignore_errors=True)
+        os.makedirs(tmp)
+        try:
+            ctx = noticias.leer_articulo(n["url"])
+            g = ia.guion(n, ctx, tanda, n["futbol"])
+            palabras, dur = voz.sintetizar(g["guion"], config.VOZ_FUTBOL if n["futbol"] else config.VOZ_NORMAL,
+                                           os.path.join(tmp, "voz.mp3"))
+            fotos = imagenes.buscar(g.get("imagenes", []), os.path.join(tmp, "img"), max(5, round(dur / 9)))
+            out = os.path.join(salida, f"{tanda}_{i:02d}.mp4")
+            render.render(os.path.join(tmp, "voz.mp3"), palabras, fotos, g["titulo"], n["fuente"], out,
+                          os.path.join(tmp, "w"))
+            print(f"   video listo: {out} ({render.duracion(out):.1f}s)")
+            json.dump(g, open(os.path.join(salida, f"{tanda}_{i:02d}.json"), "w"), ensure_ascii=False, indent=1)
+            if not a.sin_telegram:
+                telegram.enviar_video(out, g["titulo"], g.get("descripcion", ""), g.get("hashtags", []), n["url"])
+            hist.append(n["url"])
+            ok += 1
+        except Exception:
+            print("   ! ERROR en este video, sigo con el siguiente:")
+            traceback.print_exc()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        guardar_hist(hist)
+
+    print(f"\nListo: {ok}/{len(elegidas)} videos")
+    if not a.sin_telegram:
+        telegram.enviar_texto(f"Tanda de {tanda}: {ok} de {len(elegidas)} videos listos.")
+    if ok == 0:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
