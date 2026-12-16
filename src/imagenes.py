@@ -48,7 +48,7 @@ def componer_vertical(im, fx=0.5):
         return ImageOps.fit(im, (W, H), Image.LANCZOS, centering=(fx, 0.4))
     fondo = ImageOps.fit(im, (W, H), Image.BILINEAR).filter(ImageFilter.GaussianBlur(30))
     fondo = Image.eval(fondo, lambda v: int(v * 0.5))
-    esc = BLOQUE_H / h
+    esc = min(BLOQUE_H / h, 1.6)               # nunca agrandar más de 1,6x: más que eso se ve borroso
     if w * esc < W:                           # foto casi vertical: ajustar al ancho
         esc = W / w
     nw, nh = int(round(w * esc)), int(round(h * esc))
@@ -84,7 +84,7 @@ def _descargar_imagen(url, referer):
         return None
     im = Image.open(io.BytesIO(r.content))
     im.load()
-    if im.width < 480 or im.height < 300:
+    if max(im.size) < 1000 or min(im.size) < 560:      # chicas = se ven borrosas al agrandarlas
         return None
     return im
 
@@ -232,6 +232,34 @@ def _curar(titulo, guion, rutas, ia):
     return [rutas[i] for i in ok]
 
 
+def _area(ruta):
+    try:
+        with Image.open(ruta) as im:
+            return im.width * im.height
+    except Exception:
+        return 0
+
+
+def _ordenar_por_calidad(rutas):
+    """Sin repetidas (aunque vengan de otro diario) y con las más nítidas primero; la primera de la nota se respeta si es buena."""
+    vistas, unicas = set(), []
+    for r in rutas:
+        try:
+            h = _hash(Image.open(r))
+        except Exception:
+            continue
+        if h not in vistas:
+            vistas.add(h)
+            unicas.append(r)
+    if not unicas:
+        return []
+    primera, resto = unicas[0], unicas[1:]
+    resto.sort(key=_area, reverse=True)
+    if _area(primera) < 1_000_000 and resto and _area(resto[0]) > 2 * _area(primera):
+        return resto + [primera]
+    return [primera] + resto
+
+
 def buscar(url_nota, g, carpeta, cantidad, ia, relacionadas=()):
     """Fotos que de verdad ilustran la noticia: 1) las de la nota, 2) las de otros diarios sobre el mismo hecho,
     3) Wikimedia por entidades, 4) stock específico. Cada tanda pasa por el revisor de visión.
@@ -241,7 +269,7 @@ def buscar(url_nota, g, carpeta, cantidad, ia, relacionadas=()):
     validas = _curar(titulo, guion, de_la_nota(url_nota, carpeta, maximo=8), ia)
     fuentes["nota"] = len(validas)
     print(f"   fotos de la nota válidas: {len(validas)}")
-    if len(validas) < 5:
+    if True:   # siempre se miran las notas de otros diarios sobre el mismo hecho: se queda la mejor foto de todas
         extra = []
         for k, u in enumerate(relacionadas):
             extra += de_la_nota(u, carpeta, maximo=3, inicio=100 + k * 10)
@@ -267,6 +295,7 @@ def buscar(url_nota, g, carpeta, cantidad, ia, relacionadas=()):
         fuentes["segundo intento"] = len(extra)
         print(f"   fotos del segundo intento válidas: {len(extra)}")
         validas += extra
+    validas = _ordenar_por_calidad(validas)
     if not validas:
         validas = [_tarjeta(os.path.join(carpeta, f"tarjeta{i}.jpg"), i) for i in range(2)]
     resumen = ", ".join(f"{k} {v}" for k, v in fuentes.items() if v)

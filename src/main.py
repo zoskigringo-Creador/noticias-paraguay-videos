@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(__file__))
 
 import config
+import escenas
 import ia
 import imagenes
 import noticias
@@ -51,7 +52,7 @@ def main():
         telegram.chat_id()
 
     hist = cargar_hist()
-    todas = [n for n in noticias.recolectar() if n["url"] not in hist]
+    todas = [n for n in noticias.solo_del_dia(noticias.recolectar()) if n["url"] not in hist]
     if len(todas) < 3:
         msg = "No pude leer suficientes noticias (revisa los logs de GitHub Actions)."
         print(msg)
@@ -89,8 +90,14 @@ def main():
                                                    noticias.relacionadas(n, todas))
             n["motivo"] = (n.get("motivo", "") + f" | fotos: {resumen_fotos}").strip(" |")
             out = os.path.join(salida, f"{tanda}_{i:02d}.mp4")
+            try:
+                esc = escenas.construir(g, os.path.join(tmp, "esc"), fotos)
+            except Exception as e:
+                esc = []
+                print("   ! escenas animadas:", e)
+            print(f"   escenas animadas: {len(esc)}")
             render.render(os.path.join(tmp, "voz.mp3"), palabras, fotos, g["titulo"], out,
-                          os.path.join(tmp, "w"))
+                          os.path.join(tmp, "w"), escenas=esc)
             print(f"   video listo: {out} ({render.duracion(out):.1f}s)")
             json.dump(g, open(os.path.join(salida, f"{tanda}_{i:02d}.json"), "w"), ensure_ascii=False, indent=1)
             if not a.sin_telegram:

@@ -2,6 +2,8 @@
 import json
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urljoin, urlparse
 
 import feedparser
@@ -66,7 +68,12 @@ def _desde_rss(fuente):
         feed = feedparser.parse(txt)
         for e in feed.entries[:40]:
             if e.get("title") and e.get("link"):
-                out.append({"titulo": e.title.strip(), "url": e.link, "fuente": fuente["nombre"]})
+                fecha = None
+                for k in ("published_parsed", "updated_parsed"):
+                    if e.get(k):
+                        fecha = datetime(*e[k][:6], tzinfo=timezone.utc)
+                        break
+                out.append({"titulo": e.title.strip(), "url": e.link, "fuente": fuente["nombre"], "fecha": fecha})
         if out:
             break
     return out
@@ -89,8 +96,95 @@ def _desde_portada(fuente, url):
         if len(texto) < 35 or ultimo.count("-") < 3 or href in vistos:
             continue
         vistos.add(href)
-        out.append({"titulo": texto, "url": href, "fuente": fuente["nombre"]})
+        out.append({"titulo": texto, "url": href, "fuente": fuente["nombre"], "fecha": _fecha_de_url(href)})
     return out[:40]
+
+
+VENTANA_HORAS = 26      # "noticia del día": publicada en las últimas ~26 h (alcanza para la tanda de la mañana)
+PY = timezone(timedelta(hours=-3))
+
+
+def _fecha_de_url(url):
+    m = re.search(r"/(20\d\d)[/-](\d\d)[/-](\d\d)(?:/|-|$)", url)
+    if m:
+        try:
+            return datetime(int(m[1]), int(m[2]), int(m[3]), 12, tzinfo=PY)
+        except ValueError:
+            return None
+    return None
+
+
+def fecha_publicada(url):
+    """Fecha de publicación leída de la propia nota (meta article:published_time, JSON-LD, <time>)."""
+    html = _get(url)
+    if not html:
+        return None
+    soup = BeautifulSoup(html, "html.parser")
+    cand = []
+    for attr in ({"property": "article:published_time"}, {"property": "og:article:published_time"},
+                 {"name": "pubdate"}, {"itemprop": "datePublished"}, {"name": "date"}):
+        m = soup.find("meta", attrs=attr)
+        if m and m.get("content"):
+            cand.append(m["content"])
+    for sc in soup.find_all("script", type="application/ld+json"):
+        cand += re.findall(r'"datePublished"\s*:\s*"([^"]+)"', sc.string or sc.get_text() or "")
+    t = soup.find("time", attrs={"datetime": True})
+    if t:
+        cand.append(t["datetime"])
+    for c in cand:
+        try:
+            d = datetime.fromisoformat(c.strip().replace("Z", "+00:00"))
+            return d if d.tzinfo else d.replace(tzinfo=PY)
+        except ValueError:
+            continue
+    return _fecha_de_url(url)
+
+
+def es_reciente(fecha, ahora=None):
+    ahora = ahora or datetime.now(timezone.utc)
+    return fecha is not None and timedelta(hours=-2) <= (ahora - fecha) <= timedelta(hours=VENTANA_HORAS)
+
+
+def solo_del_dia(items, maximo_consultas=160):
+    """Descarta lo viejo. Las notas sin fecha en el RSS se consultan en paralelo leyendo la propia nota."""
+    ahora = datetime.now(timezone.utc)
+    ok, dudosas, viejas = [], [], 0
+    for n in items:
+        f = n.get("fecha")
+        if f is None:
+            dudosas.append(n)
+        elif es_reciente(f, ahora):
+            ok.append(n)
+        else:
+            viejas += 1
+    # alcanza con las primeras de cada diario (están ordenadas por fecha en portada/RSS)
+    por, consulta = {}, []
+    for n in dudosas:
+        por.setdefault(n["fuente"], []).append(n)
+    while len(consulta) < maximo_consultas and any(por.values()):
+        for k in por:
+            if por[k] and len(consulta) < maximo_consultas:
+                consulta.append(por[k].pop(0))
+    with ThreadPoolExecutor(8) as ex:
+        fechas = list(ex.map(lambda n: _seguro(fecha_publicada, n["url"]), consulta))
+    sin_fecha = 0
+    for n, f in zip(consulta, fechas):
+        n["fecha"] = f
+        if f is None:
+            sin_fecha += 1
+        elif es_reciente(f, ahora):
+            ok.append(n)
+        else:
+            viejas += 1
+    print(f"Frescas: {len(ok)} | descartadas por viejas: {viejas} | sin fecha legible: {sin_fecha}")
+    return ok
+
+
+def _seguro(fn, *a):
+    try:
+        return fn(*a)
+    except Exception:
+        return None
 
 
 def recolectar():

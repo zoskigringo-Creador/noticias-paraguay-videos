@@ -235,7 +235,10 @@ También devolvé:
 - "hashtags": 7 hashtags (con #), mezcla de #Paraguay y del tema.
 - "descripcion": 1-2 frases para el pie del post, con una pregunta; sin nombrar medios.
 
-Respondé SOLO JSON con las claves: titulo, guion, entidades, imagenes, hashtags, descripcion."""
+- "datos": hasta 2 cifras CLAVE que aparezcan textualmente en la noticia (cantidad de personas, montos en guaraníes, porcentajes, temperaturas, resultados), cada una {{"valor": "1.076", "etiqueta": "PICADURAS DE ALACRANES"}} con la etiqueta en mayúsculas y máximo 5 palabras. Si la noticia no trae cifras, []. NUNCA inventes una cifra.
+- "frases": 2 o 3 frases MUY cortas (máximo 7 palabras cada una, en mayúsculas) que resuman lo esencial para mostrar en pantalla como titulares animados.
+- "seccion": una etiqueta de 1 o 2 palabras para la esquina (ej: CLIMA, ECONOMÍA, FÚTBOL, SUCESOS, POLÍTICA, ESPECTÁCULOS).
+Respondé SOLO JSON con las claves: titulo, guion, entidades, imagenes, hashtags, descripcion, datos, frases, seccion."""
     d = _gemini(prompt)
     d["guion"] = _sin_medios(re.sub(r"\s+", " ", d["guion"]).strip())
     d["titulo"] = _sin_medios(d.get("titulo", noticia["titulo"]), False)[:70]
@@ -256,7 +259,7 @@ Te paso {len(candidatas)} imágenes numeradas del 0 al {len(candidatas) - 1}. Pa
 SIRVE si muestra el tema, el lugar, las personas, el equipo/club, la institución, el objeto o una escena del mismo tipo del hecho que se cuenta
 (por ejemplo, una foto de un partido o de hinchas para una noticia de fútbol; operarios reparando tendido eléctrico para una noticia de la ANDE).
 NO SIRVE si es un logo, una publicidad, una captura de texto o un comunicado, una infografía ilegible, una foto de otro tema o sin relación
-(una ciudad cualquiera cuando se habla de un club), una imagen muy borrosa, o si tiene una marca de agua de otro medio muy grande.
+(una ciudad cualquiera cuando se habla de un club), una imagen muy borrosa, desenfocada o de baja calidad, una captura de pantalla de televisión (con zócalos, barras de texto, logos de canal, pantalla dividida o gráficos encima), o si tiene una marca de agua de otro medio muy grande.
 Luego ordená las que sirven según el orden en que mejor acompañan el relato (de la más representativa a la menos).
 Además, para cada imagen que sirve, indicá "fx": la posición horizontal del sujeto principal (0.0 = borde izquierdo, 0.5 = centro, 1.0 = borde derecho), para poder recortarla en vertical sin cortar lo importante.
 Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve": true, "fx": 0.5}}], "orden": [indices que sirven, en orden]}}"""}]

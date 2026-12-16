@@ -150,18 +150,27 @@ def _segmento(img, dur, salida, i):
           "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", salida])
 
 
-def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=6.5):
+def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=6.5, escenas=()):
+    """`escenas`: lista de (mp4, duración) de motion graphics que se intercalan entre las fotos."""
     os.makedirs(carpeta_tmp, exist_ok=True)
     dur = duracion(audio) + 0.4
+    t_esc = sum(d for _, d in escenas)
+    if t_esc > dur * 0.45:                       # que las escenas no se coman el video
+        escenas, t_esc = escenas[:1], escenas[0][1] if escenas else 0
+    dur_fotos = dur - t_esc
     # si hay pocas fotos se repiten (con otro movimiento) para que el ritmo no sea lento
-    n_seg = max(len(imagenes), min(10, round(dur / seg_por_foto)))
+    n_seg = max(len(imagenes), min(10, round(dur_fotos / seg_por_foto)))
     secuencia = [imagenes[k % len(imagenes)] for k in range(n_seg)]
-    por_img = dur / n_seg
+    por_img = dur_fotos / n_seg
     segs = []
     for i, img in enumerate(secuencia):
         s = os.path.join(carpeta_tmp, f"seg{i}.mp4")
         _segmento(img, por_img, s, i)
         segs.append(s)
+    # intercalar: primera escena tras la 1ª foto (el gancho es la foto), las demás repartidas
+    for k, (ruta, _) in enumerate(escenas):
+        pos = min(len(segs), 1 + k * max(1, len(segs) // max(1, len(escenas))))
+        segs.insert(pos + k, ruta)
 
     lista = os.path.join(carpeta_tmp, "lista.txt")
     with open(lista, "w") as f:
@@ -176,8 +185,15 @@ def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=
     grad = os.path.join(carpeta_tmp, "degradado.png")
     crear_degradado(grad)
 
-    fc = f"[0:v][1:v]overlay=0:0,ass=filename='{ass}':fontsdir='{FUENTES_DIR}'[v]"
-    _run(["ffmpeg", "-y", "-loglevel", "error", "-i", base, "-i", grad, "-i", audio,
+    marca = os.path.join(RAIZ, "assets", "marca.png")
+    entradas = ["-i", base, "-i", grad, "-i", audio]
+    if os.path.exists(marca):      # marca de agua del canal (assets/marca.png, PNG transparente)
+        entradas += ["-i", marca]
+        fc = (f"[0:v][1:v]overlay=0:0[a];[a][3:v]overlay=x=40:y=1380:format=auto[b];"
+              f"[b]ass=filename='{ass}':fontsdir='{FUENTES_DIR}'[v]")
+    else:
+        fc = f"[0:v][1:v]overlay=0:0,ass=filename='{ass}':fontsdir='{FUENTES_DIR}'[v]"
+    _run(["ffmpeg", "-y", "-loglevel", "error", *entradas,
           "-filter_complex", fc, "-map", "[v]", "-map", "2:a",
           "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-profile:v", "high", "-level", "4.2",
           "-maxrate", "16M", "-bufsize", "32M", "-pix_fmt", "yuv420p", "-r", str(FPS),
