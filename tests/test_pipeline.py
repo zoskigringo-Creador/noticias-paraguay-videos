@@ -3,7 +3,8 @@ import os, subprocess, sys
 from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 os.environ["GEMINI_API_KEY"] = "x"
-import main, noticias, ia, voz
+import main, noticias, ia, voz, tempfile
+main.HIST = os.path.join(tempfile.mkdtemp(), 'h.json')
 
 NOTI = [{"titulo": f"Noticia de prueba número {i} sobre el apagón y el clima en Asunción", "url": f"https://x.py/n{i}-a-b-c",
          "fuente": ["ABC Color", "Última Hora"][i % 2], "futbol": i % 3 == 0} for i in range(12)]

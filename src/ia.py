@@ -116,7 +116,8 @@ Noticias:
 
 Respondé SOLO JSON: {{"elegidas": [{{"n": numero, "motivo": "por qué va a funcionar, en 8 palabras"}}, ...]}} ordenadas de mayor a menor potencial."""
     try:
-        res = _gemini(prompt)["elegidas"]
+        bruto = _gemini(prompt)
+        res = bruto if isinstance(bruto, list) else (bruto.get("elegidas") or next(iter(bruto.values()), []))
         idx, motivos = [], {}
         for x in res:
             i = x.get("n") if isinstance(x, dict) else x
@@ -173,7 +174,7 @@ def guion(noticia, contexto, tanda, es_futbol):
               "tarde": "Es la tanda de la tarde",
               "noche": "Es la tanda de la noche (podés cerrar con tono de 'lo que dejó el día')"}.get(tanda, "")
     prompt = f"""Sos guionista estrella de videos verticales de noticias para el público de Paraguay (TikTok, Reels, Shorts). {saludo}.
-Escribí el guion de UN video de unos 50 segundos (entre 115 y 135 palabras) sobre esta noticia. Se lo va a leer una voz en off, así que tiene que sonar a una persona CONTANDO ALGO A UN AMIGO, no a un locutor leyendo un diario.
+Escribí el guion de UN video de unos 50-55 segundos (entre 130 y 150 palabras) sobre esta noticia. Se lo va a leer una voz en off, así que tiene que sonar a una persona CONTANDO ALGO A UN AMIGO, no a un locutor leyendo un diario.
 
 TITULAR (solo referencia, no lo copies): {noticia['titulo']}
 TEXTO DE REFERENCIA (usalo solo para entender los hechos):
@@ -217,27 +218,30 @@ Respondé SOLO JSON con las claves: titulo, guion, entidades, imagenes, hashtags
 
 
 def curar_imagenes(titulo, guion, candidatas):
-    """Visión de Gemini: de las fotos candidatas [(ruta, miniatura_bytes)], devuelve los índices que sí ilustran
-    la noticia, en el orden en que mejor acompañan el relato. Si la visión falla devuelve None."""
+    """Visión de Gemini: de las fotos candidatas [(ruta, miniatura_bytes)], devuelve los índices que sirven para
+    ilustrar la noticia, en el orden en que mejor acompañan el relato. Si la visión falla devuelve None."""
     if not candidatas:
         return []
     import base64
     partes = [{"text": f"""Noticia: {titulo}
 Relato del video: {guion}
 
-Te paso {len(candidatas)} imágenes numeradas del 0 al {len(candidatas) - 1}. Elegí SOLO las que un espectador sentiría que ilustran bien ESTA noticia
-(muestran el lugar, las personas, el objeto, el club, la institución o la situación de la que se habla).
-Descartá: logos, publicidades, capturas de pantalla o texto, infografías ilegibles, fotos de otro tema, fotos genéricas sin relación
-(por ejemplo una ciudad cualquiera cuando se habla de un club), imágenes borrosas o de muy mala calidad, y fotos con marcas de agua de otros medios muy visibles.
-Ordená las válidas en el orden en que mejor acompañan el relato (de la más representativa a la menos).
-Respondé SOLO JSON: {{"validas": [indices en orden]}}"""}]
+Te paso {len(candidatas)} imágenes numeradas del 0 al {len(candidatas) - 1}. Para cada una decí en pocas palabras qué se ve y si SIRVE para ilustrar ESTA noticia.
+SIRVE si muestra el tema, el lugar, las personas, el equipo/club, la institución, el objeto o una escena del mismo tipo del hecho que se cuenta
+(por ejemplo, una foto de un partido o de hinchas para una noticia de fútbol; operarios reparando tendido eléctrico para una noticia de la ANDE).
+NO SIRVE si es un logo, una publicidad, una captura de texto o un comunicado, una infografía ilegible, una foto de otro tema o sin relación
+(una ciudad cualquiera cuando se habla de un club), una imagen muy borrosa, o si tiene una marca de agua de otro medio muy grande.
+Luego ordená las que sirven según el orden en que mejor acompañan el relato (de la más representativa a la menos).
+Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve": true}}], "orden": [indices que sirven, en orden]}}"""}]
     for i, (_, jpg) in enumerate(candidatas):
         partes.append({"text": f"Imagen {i}:"})
         partes.append({"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpg).decode()}})
     try:
-        res = _gemini(partes)["validas"]
+        res = _gemini(partes)
+        for a in res.get("analisis", []):
+            print(f"      img {a.get('i')}: {'OK ' if a.get('sirve') else 'NO '} {str(a.get('ve', ''))[:80]}")
         out = []
-        for i in res:
+        for i in res.get("orden", res.get("validas", [])):
             if isinstance(i, int) and 0 <= i < len(candidatas) and i not in out:
                 out.append(i)
         return out

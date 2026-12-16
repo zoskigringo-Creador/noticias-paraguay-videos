@@ -52,8 +52,13 @@ def _hash(im):
     return "".join("1" if v > m else "0" for v in px)
 
 
+UA_BOT = {"User-Agent": "NoticiasParaguayBot/1.0 (https://github.com/zoskigringo-Creador/noticias-paraguay-videos; videos de noticias) python-requests",
+          "Accept": "application/json"}
+
+
 def _descargar_imagen(url, referer):
-    r = requests.get(url, timeout=30, headers={**noticias.UA, "Referer": referer, "Accept": "image/avif,image/webp,image/*,*/*;q=0.8"})
+    cab = dict(UA_BOT) if "wikimedia.org" in url else dict(noticias.UA)
+    r = requests.get(url, timeout=30, headers={**cab, "Referer": referer, "Accept": "image/avif,image/webp,image/*,*/*;q=0.8"})
     if r.status_code != 200 or len(r.content) < 15000:
         return None
     im = Image.open(io.BytesIO(r.content))
@@ -77,7 +82,14 @@ def de_la_nota(url_nota, carpeta, maximo=8, inicio=0):
         if len(rutas) >= maximo:
             break
         try:
-            im = _descargar_imagen(u, url_nota)
+            im = None
+            for v in dict.fromkeys([noticias._agrandar(u), u]):   # primero en grande; si el diario lo rechaza, la original
+                try:
+                    im = _descargar_imagen(v, url_nota)
+                except Exception:
+                    im = None
+                if im is not None:
+                    break
             if im is None:
                 continue
             h = _hash(im)
@@ -154,9 +166,12 @@ def commons(consultas, carpeta, cantidad, inicio=0):
         if len(rutas) >= cantidad:
             break
         try:
-            r = requests.get("https://commons.wikimedia.org/w/api.php", headers=noticias.UA, timeout=25, params={
+            r = requests.get("https://commons.wikimedia.org/w/api.php", headers=UA_BOT, timeout=25, params={
                 "action": "query", "format": "json", "generator": "search", "gsrsearch": q, "gsrnamespace": 6,
                 "gsrlimit": 8, "prop": "imageinfo", "iiprop": "url|size|mime", "iiurlwidth": 1280})
+            if r.status_code != 200:
+                print("   ! Commons HTTP", r.status_code, r.text[:120])
+                continue
             paginas = (r.json().get("query") or {}).get("pages", {}).values()
         except Exception as e:
             print("   ! Commons:", e)
@@ -195,24 +210,37 @@ def _curar(titulo, guion, rutas, ia):
     return [rutas[i] for i in ok]
 
 
-def buscar(url_nota, g, carpeta, cantidad, ia):
-    """Fotos que de verdad ilustran la noticia: 1) las de la nota, 2) Wikimedia por entidades, 3) stock específico.
-    Cada tanda pasa por el revisor de visión. Devuelve las fotos válidas (puede ser menos de `cantidad`)."""
+def buscar(url_nota, g, carpeta, cantidad, ia, relacionadas=()):
+    """Fotos que de verdad ilustran la noticia: 1) las de la nota, 2) las de otros diarios sobre el mismo hecho,
+    3) Wikimedia por entidades, 4) stock específico. Cada tanda pasa por el revisor de visión.
+    Devuelve (fotos válidas, resumen de dónde salieron)."""
     titulo, guion = g["titulo"], g["guion"]
+    fuentes = {}
     validas = _curar(titulo, guion, de_la_nota(url_nota, carpeta, maximo=8), ia)
+    fuentes["nota"] = len(validas)
     print(f"   fotos de la nota válidas: {len(validas)}")
+    if len(validas) < 5:
+        extra = []
+        for k, u in enumerate(relacionadas):
+            extra += de_la_nota(u, carpeta, maximo=3, inicio=100 + k * 10)
+        extra = _curar(titulo, guion, extra, ia)
+        fuentes["relacionadas"] = len(extra)
+        print(f"   fotos de notas relacionadas válidas: {len(extra)}")
+        validas += extra
     if len(validas) < 5 and g.get("entidades"):
-        extra = _curar(titulo, guion, commons(g["entidades"], carpeta, 8, inicio=len(validas)), ia)
+        extra = _curar(titulo, guion, commons(g["entidades"], carpeta, 8, inicio=200), ia)
+        fuentes["wikimedia"] = len(extra)
         print(f"   fotos de Wikimedia válidas: {len(extra)}")
         validas += extra
-    if len(validas) < 3:
-        extra = stock(g.get("imagenes", []), carpeta, 8, inicio=len(validas))
-        extra = _curar_estricto(titulo, guion, extra, ia)
+    if len(validas) < 4:
+        extra = _curar_estricto(titulo, guion, stock(g.get("imagenes", []), carpeta, 8, inicio=300), ia)
+        fuentes["stock"] = len(extra)
         print(f"   fotos de stock válidas: {len(extra)}")
         validas += extra
     if not validas:
         validas = [_tarjeta(os.path.join(carpeta, f"tarjeta{i}.jpg"), i) for i in range(2)]
-    return validas[:cantidad]
+    resumen = ", ".join(f"{k} {v}" for k, v in fuentes.items() if v)
+    return validas[:cantidad], resumen or "sin fotos (tarjetas de color)"
 
 
 def _curar_estricto(titulo, guion, rutas, ia):

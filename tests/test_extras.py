@@ -59,9 +59,17 @@ with mock.patch.object(ia, "curar_imagenes", lambda t, g, c: None):
 resp = {"query": {"pages": {"1": {"index": 1, "title": "File:Estadio.jpg", "imageinfo": [{"thumburl": "https://u/e.jpg", "mime": "image/jpeg", "width": 1280}]},
                             "2": {"index": 2, "title": "File:Logo club.png", "imageinfo": [{"thumburl": "https://u/l.png", "mime": "image/png", "width": 1280}]}}}}
 class R:
+    status_code = 200
     def json(self): return resp
 with mock.patch.object(imagenes.requests, "get", lambda *a, **k: R()), \
      mock.patch.object(imagenes, "_descargar_imagen", lambda u, ref: Image.new("RGB", (1200, 800), (1, 2, 3))):
     w = imagenes.commons(["Estadio"], tempfile.mkdtemp(), 4)
     assert len(w) == 1, w
 print("OK visión/commons")
+
+todas = [{"titulo": "Emelec despide al entrenador argentino Ezequiel Medrán tras diez partidos", "url": "u1"},
+         {"titulo": "Medrán dejó de ser el técnico de Emelec luego de diez partidos", "url": "u2"},
+         {"titulo": "Senador de EEUU denuncia tortura contra migrantes", "url": "u3"}]
+rel = noticias.relacionadas(todas[0], todas)
+assert rel == ["u2"], rel
+print("OK relacionadas")

@@ -226,7 +226,7 @@ def imagenes_articulo(url, maximo=8):
     for src in cuerpo.find_all("source"):
         if src.get("srcset"):
             agregar(_mejor_srcset(src["srcset"], url))
-    return [_agrandar(u) for u in out[:maximo]]
+    return out[:maximo]
 
 
 def _agrandar(u):
@@ -243,3 +243,29 @@ def _agrandar(u):
         except Exception:
             pass
     return u
+
+
+_STOP = set("para como pero sobre entre desde hasta tras ante este esta estos estas esto mas muy sus los las del con una uno por que fue son han hay sin ser tiene tienen".split())
+
+
+def _tokens(t):
+    import unicodedata
+    t = unicodedata.normalize("NFD", t.lower())
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    return {w for w in re.findall(r"[a-z0-9]{4,}", t) if w not in _STOP}
+
+
+def relacionadas(noticia, todas, minimo=0.3, maximo=3):
+    """Notas de otros diarios que hablan de lo mismo (para tomar más fotos del mismo hecho)."""
+    a = _tokens(noticia["titulo"])
+    out = []
+    for n in todas:
+        if n["url"] == noticia["url"]:
+            continue
+        b = _tokens(n["titulo"])
+        if not a or not b:
+            continue
+        comun = len(a & b)
+        if comun >= 3 or comun / len(a | b) >= minimo:
+            out.append((comun / len(a | b), n["url"]))
+    return [u for _, u in sorted(out, reverse=True)[:maximo]]

@@ -85,7 +85,9 @@ def main():
             ctx = noticias.leer_articulo(n["url"])
             g = ia.guion(n, ctx, tanda, n["futbol"])
             palabras, dur = voz.sintetizar(g["guion"], n["futbol"], os.path.join(tmp, "voz.mp3"))
-            fotos = imagenes.buscar(n["url"], g, os.path.join(tmp, "img"), 9, ia)
+            fotos, resumen_fotos = imagenes.buscar(n["url"], g, os.path.join(tmp, "img"), 9, ia,
+                                                   noticias.relacionadas(n, todas))
+            n["motivo"] = (n.get("motivo", "") + f" | fotos: {resumen_fotos}").strip(" |")
             out = os.path.join(salida, f"{tanda}_{i:02d}.mp4")
             render.render(os.path.join(tmp, "voz.mp3"), palabras, fotos, g["titulo"], out,
                           os.path.join(tmp, "w"))
