@@ -164,7 +164,7 @@ def leer_articulo(url):
     return "\n".join(partes)[:2500]
 
 
-_MAL = re.compile(r"logo|icon|favicon|avatar|sprite|placeholder|banner|publicidad|/ads?/|pixel|blank|default|1x1|facebook|twitter|whatsapp|share", re.I)
+_MAL = re.compile(r"logo|icon|favicon|avatar|sprite|placeholder|publicidad|(^|/)ads?[-_/]|pixel|blank|1x1|facebook|twitter|whatsapp|share", re.I)
 
 
 def _mejor_srcset(srcset, base):
@@ -181,6 +181,14 @@ def _mejor_srcset(srcset, base):
     return mejor
 
 
+def _nombre_archivo(u):
+    """Nombre del archivo real (en CDN tipo Brightspot el original va dentro del parámetro url=)."""
+    from urllib.parse import parse_qs, unquote
+    p = urlparse(u)
+    q = parse_qs(p.query).get("url")
+    return unquote(urlparse(q[0]).path if q else p.path).split("/")[-1]
+
+
 def imagenes_articulo(url, maximo=8):
     """URLs de las fotos de la propia nota (portada og:image primero, luego las del cuerpo)."""
     html = _get(url)
@@ -193,7 +201,7 @@ def imagenes_articulo(url, maximo=8):
         if not u or u.startswith("data:"):
             return
         u = urljoin(url, u.strip())
-        if not u.startswith("http") or _MAL.search(urlparse(u).path):
+        if not u.startswith("http") or _MAL.search(_nombre_archivo(u)):
             return
         clave = u.split("?")[0]
         if all(clave != x.split("?")[0] for x in out):

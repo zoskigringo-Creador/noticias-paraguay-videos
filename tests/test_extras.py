@@ -73,3 +73,11 @@ todas = [{"titulo": "Emelec despide al entrenador argentino Ezequiel Medrán tra
 rel = noticias.relacionadas(todas[0], todas)
 assert rel == ["u2"], rel
 print("OK relacionadas")
+
+bs = "https://grupovierci.brightspotcdn.com/dims4/default/abc123/2147483647/strip/true/crop/1280x721+0+67/resize/1000x563!/quality/90/?url=https%3A%2F%2Fk2-prod-grupo-vierci.s3.us-east-1.amazonaws.com%2Fbrightspot%2Fab%2Fcd%2Ffoto-ips.jpg"
+logo = "https://grupovierci.brightspotcdn.com/dims4/default/abc/2147483647/strip/true/resize/200x50!/?url=https%3A%2F%2Fk2.s3.amazonaws.com%2Fassets%2Flogo-uh.png"
+html2 = f'<html><head><meta property="og:image" content="{bs}"></head><body><article><img src="{logo}"></article></body></html>'
+with mock.patch.object(noticias, "_get", lambda u, timeout=20: html2):
+    u2 = noticias.imagenes_articulo("https://www.ultimahora.com/x")
+assert u2 == [bs], u2
+print("OK brightspot")
