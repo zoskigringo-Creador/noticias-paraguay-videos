@@ -61,10 +61,16 @@ def main():
 
     tend = noticias.tendencias()
     print("Tendencias:", tend[:8])
-    elegidas = ia.elegir(todas, tend, a.cantidad)
+    try:
+        leidas = noticias.mas_leidas()
+        print(f"Lo más leído detectado: {len(leidas)} notas")
+    except Exception as e:
+        leidas = []
+        print("   ! no pude leer 'lo más leído':", e)
+    elegidas = ia.elegir(todas, tend, a.cantidad, leidas)
     print("Elegidas:")
     for n in elegidas:
-        print(f"  - {'[F] ' if n['futbol'] else ''}{n['fuente']}: {n['titulo']}")
+        print(f"  - {'[F] ' if n['futbol'] else ''}{n['fuente']}: {n['titulo']}  -> {n.get('motivo', '')}")
 
     salida = os.path.join(RAIZ, "salida")
     shutil.rmtree(salida, ignore_errors=True)
@@ -79,14 +85,14 @@ def main():
             ctx = noticias.leer_articulo(n["url"])
             g = ia.guion(n, ctx, tanda, n["futbol"])
             palabras, dur = voz.sintetizar(g["guion"], n["futbol"], os.path.join(tmp, "voz.mp3"))
-            fotos = imagenes.buscar(n["url"], g.get("imagenes", []), os.path.join(tmp, "img"), max(5, min(9, round(dur / 5))))
+            fotos = imagenes.buscar(n["url"], g, os.path.join(tmp, "img"), 9, ia)
             out = os.path.join(salida, f"{tanda}_{i:02d}.mp4")
             render.render(os.path.join(tmp, "voz.mp3"), palabras, fotos, g["titulo"], out,
                           os.path.join(tmp, "w"))
             print(f"   video listo: {out} ({render.duracion(out):.1f}s)")
             json.dump(g, open(os.path.join(salida, f"{tanda}_{i:02d}.json"), "w"), ensure_ascii=False, indent=1)
             if not a.sin_telegram:
-                telegram.enviar_video(out, g["titulo"], g.get("descripcion", ""), g.get("hashtags", []), n["url"])
+                telegram.enviar_video(out, g["titulo"], g.get("descripcion", ""), g.get("hashtags", []), n["url"], n.get("motivo", ""))
             hist.append(n["url"])
             ok += 1
         except Exception:

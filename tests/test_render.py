@@ -6,10 +6,12 @@ import render
 
 tmp = "/tmp/prueba"; os.makedirs(tmp, exist_ok=True)
 imgs = []
+import imagenes
 for i, c in enumerate([(30, 80, 160), (160, 60, 60), (40, 130, 80), (120, 70, 150)]):
-    im = Image.new("RGB", (1080, 1920), c); d = ImageDraw.Draw(im)
-    for k in range(0, 1920, 120): d.rectangle([0, k, 1080, k + 60], fill=tuple(min(255, x + 25) for x in c))
-    p = f"{tmp}/img{i}.jpg"; im.save(p); imgs.append(p)
+    foto = Image.effect_noise((1600, 900), 60).convert("RGB"); d = ImageDraw.Draw(foto)
+    for k in range(0, 1600, 160): d.rectangle([k, 0, k + 12, 900], fill=c)
+    d.ellipse([500, 250, 1100, 650], fill=c, outline=(255, 255, 255), width=8)
+    p = f"{tmp}/img{i}.jpg"; imagenes.componer_vertical(foto).save(p); imgs.append(p)
 subprocess.run(["ffmpeg","-y","-loglevel","error","-f","lavfi","-i","sine=frequency=220:duration=12","-c:a","libmp3lame",f"{tmp}/a.mp3"],check=True)
 texto = "Esto es una prueba del sistema de subtítulos animados para noticias de Paraguay, con palabras resaltadas una por una, hoy mismo.".split()
 palabras = [(w, 0.5 + i*0.5, 0.5 + i*0.5 + 0.4) for i, w in enumerate(texto)]

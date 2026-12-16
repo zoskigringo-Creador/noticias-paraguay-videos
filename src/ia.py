@@ -37,7 +37,8 @@ def _gemini(prompt, json_mode=True, reintentos=4):
         if os.getenv("GEMINI_MODEL"):
             _MODELOS.append(os.getenv("GEMINI_MODEL"))
         _MODELOS.extend(["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-lite-latest", "gemini-flash-latest"])
-    body = {"contents": [{"parts": [{"text": prompt}]}],
+    partes = prompt if isinstance(prompt, list) else [{"text": prompt}]
+    body = {"contents": [{"parts": partes}],
             "generationConfig": {"temperature": 0.9}}
     if json_mode:
         body["generationConfig"]["responseMimeType"] = "application/json"
@@ -78,31 +79,54 @@ def _gemini(prompt, json_mode=True, reintentos=4):
         # si salimos por 'break' (modelo malo) el while prueba el siguiente
 
 
-def elegir(noticias, tendencias, cantidad):
-    """Devuelve las `cantidad` noticias a convertir en video (con cupo de fútbol)."""
+PERFIL_CONSUMO = """Qué consume el público paraguayo (según Google Trends/Year in Search 2026, búsquedas y redes):
+- EL CLIMA es lo que más se busca: 'tiempo', 'clima', 'tiempo mañana' (calor extremo, tormentas, alertas, frío).
+- FÚTBOL es pasión de multitudes: Olimpia y Cerro Porteño (top 10 de búsquedas), la Albirroja y el Mundial, clásicos, fichajes, polémicas arbitrales.
+- Lo que toca el bolsillo y la vida diaria: ANDE/cortes de luz, agua, combustibles, dólar, precios de la canasta, salarios, IPS, impuestos, tarifas, remesas.
+- WhatsApp, Facebook, Instagram y la IA son de lo más usado/buscado: tecnología cotidiana, estafas y fraudes digitales, nuevas reglas de redes para menores.
+- Curiosidades, virales, farándula local, orgullo nacional ('Paraguay hizo historia'), historias humanas.
+- Política y seguridad interesan, pero con tono respetuoso y solo cuando afectan a la gente (nada de morbo ni tragedias con víctimas)."""
+
+
+def elegir(noticias, tendencias, cantidad, mas_leidas=None):
+    """Radar de consumo: elige las `cantidad` noticias con más potencial según lo que el país consume hoy."""
     min_fut = max(1, round(cantidad * MIN_FUTBOL_PROPORCION))
-    lista = noticias[:90]
-    texto = "\n".join(f"{i}. [{n['fuente']}]{' [FUTBOL]' if n['futbol'] else ''} {n['titulo']}" for i, n in enumerate(lista))
-    prompt = f"""Eres editor de un canal de noticias de Paraguay para TikTok/Reels.
-Elige las {cantidad} noticias con más potencial de interés para el público paraguayo hoy.
+    leidas = set(mas_leidas or [])
+    lista = noticias[:100]
+    texto = "\n".join(f"{i}. [{n['fuente']}]{' [FUTBOL]' if n['futbol'] else ''}{' [MAS LEIDA]' if n['url'].split('?')[0] in leidas else ''} {n['titulo']}"
+                      for i, n in enumerate(lista))
+    prompt = f"""Sos analista de audiencia y editor de un canal de noticias de Paraguay para TikTok/Reels/Shorts.
+Tu trabajo: elegir las {cantidad} noticias de hoy con MÁS potencial de ser vistas, compartidas y comentadas en Paraguay.
+
+{PERFIL_CONSUMO}
+
+Pistas de HOY:
+- Búsquedas en tendencia en Paraguay (Google Trends, con volumen): {', '.join(tendencias[:20]) or 'sin datos'}
+- Las marcadas [MAS LEIDA] están en el bloque de lo más leído de un diario; las que varios diarios cubren a la vez también son fuertes.
+
+Puntuá mentalmente cada noticia de 1 a 10 por: (a) coincide con una tendencia o con lo más leído, (b) afecta el bolsillo o la vida diaria, (c) emoción o curiosidad (orgullo, indignación, sorpresa), (d) se entiende y se cuenta bien en 50 segundos, (e) se puede ilustrar con fotos que existen (hechos concretos, lugares, personas, equipos).
 Reglas:
-- Al menos {min_fut} deben ser de fútbol (las marcadas [FUTBOL]) si hay suficientes.
-- Prioriza lo que la gente consume y comenta: temas en tendencia, lo que afecta el bolsillo y la vida diaria (precios, servicios, clima, economía), deportes y temas virales.
-- Si varias fuentes hablan de lo mismo, es una noticia fuerte: elige una sola vez.
-- Evita tragedias graves con víctimas, contenido morbo o muy sensible; evita duplicados.
-Tendencias de búsqueda hoy en Paraguay (pista): {', '.join(tendencias[:20]) or 'sin datos'}
+- Al menos {min_fut} deben ser de fútbol (las marcadas [FUTBOL]) si hay suficientes buenas.
+- Variedad: no más de 2 del mismo tema; mezclá clima/servicios, fútbol, economía de bolsillo y algo viral o curioso.
+- Evitá tragedias graves con víctimas, morbo, contenido sexual o muy sensible, y duplicados (si varias fuentes tratan lo mismo, elegí una sola vez).
+- Evitá notas de opinión, notas de archivo y noticias internacionales sin conexión con Paraguay.
 
 Noticias:
 {texto}
 
-Responde SOLO JSON: {{"elegidas": [numeros de las noticias, en orden de importancia]}}"""
+Respondé SOLO JSON: {{"elegidas": [{{"n": numero, "motivo": "por qué va a funcionar, en 8 palabras"}}, ...]}} ordenadas de mayor a menor potencial."""
     try:
         res = _gemini(prompt)["elegidas"]
-        idx = []
+        idx, motivos = [], {}
         for x in res:
-            if isinstance(x, int) and 0 <= x < len(lista) and x not in idx:
-                idx.append(x)
-        elegidas = [lista[i] for i in idx][:cantidad]
+            i = x.get("n") if isinstance(x, dict) else x
+            if isinstance(i, int) and 0 <= i < len(lista) and i not in idx:
+                idx.append(i)
+                if isinstance(x, dict):
+                    motivos[i] = x.get("motivo", "")
+        elegidas = []
+        for i in idx[:cantidad]:
+            n = dict(lista[i]); n["motivo"] = motivos.get(i, ""); elegidas.append(n)
         if len(elegidas) >= max(2, cantidad // 2):
             return elegidas
     except Exception as e:
@@ -179,13 +203,44 @@ REGLAS OBLIGATORIAS:
 
 También devolvé:
 - "titulo": título corto, fuerte y curioso (máx 60 caracteres), sin comillas, sin nombrar medios.
-- "imagenes": 6 búsquedas en INGLÉS de 2-4 palabras para fotos de stock genéricas de respaldo (sin nombres de personas ni marcas).
+- "entidades": 3 a 5 búsquedas en ESPAÑOL, concretas, para encontrar fotos REALES de lo que aparece en la noticia (clubes, estadios, instituciones, lugares, personas públicas conocidas, objetos). Ej: "Club Olimpia estadio Manuel Ferreira", "ANDE Paraguay", "Río Paraguay Asunción costanera".
+- "imagenes": 4 búsquedas de stock en INGLÉS, de 3-5 palabras y MUY específicas del hecho (no genéricas). Ej: "construction workers power line repair", no "city".
 - "hashtags": 7 hashtags (con #), mezcla de #Paraguay y del tema.
 - "descripcion": 1-2 frases para el pie del post, con una pregunta; sin nombrar medios.
 
-Respondé SOLO JSON con las claves: titulo, guion, imagenes, hashtags, descripcion."""
+Respondé SOLO JSON con las claves: titulo, guion, entidades, imagenes, hashtags, descripcion."""
     d = _gemini(prompt)
     d["guion"] = _sin_medios(re.sub(r"\s+", " ", d["guion"]).strip())
     d["titulo"] = _sin_medios(d.get("titulo", noticia["titulo"]), False)[:70]
     d["descripcion"] = _sin_medios(d.get("descripcion", ""), False)
     return d
+
+
+def curar_imagenes(titulo, guion, candidatas):
+    """Visión de Gemini: de las fotos candidatas [(ruta, miniatura_bytes)], devuelve los índices que sí ilustran
+    la noticia, en el orden en que mejor acompañan el relato. Si la visión falla devuelve None."""
+    if not candidatas:
+        return []
+    import base64
+    partes = [{"text": f"""Noticia: {titulo}
+Relato del video: {guion}
+
+Te paso {len(candidatas)} imágenes numeradas del 0 al {len(candidatas) - 1}. Elegí SOLO las que un espectador sentiría que ilustran bien ESTA noticia
+(muestran el lugar, las personas, el objeto, el club, la institución o la situación de la que se habla).
+Descartá: logos, publicidades, capturas de pantalla o texto, infografías ilegibles, fotos de otro tema, fotos genéricas sin relación
+(por ejemplo una ciudad cualquiera cuando se habla de un club), imágenes borrosas o de muy mala calidad, y fotos con marcas de agua de otros medios muy visibles.
+Ordená las válidas en el orden en que mejor acompañan el relato (de la más representativa a la menos).
+Respondé SOLO JSON: {{"validas": [indices en orden]}}"""}]
+    for i, (_, jpg) in enumerate(candidatas):
+        partes.append({"text": f"Imagen {i}:"})
+        partes.append({"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpg).decode()}})
+    try:
+        res = _gemini(partes)["validas"]
+        out = []
+        for i in res:
+            if isinstance(i, int) and 0 <= i < len(candidatas) and i not in out:
+                out.append(i)
+        return out
+    except Exception as e:
+        print("   ! no pude revisar las imágenes con visión:", e)
+        return None

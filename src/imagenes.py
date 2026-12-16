@@ -138,13 +138,86 @@ def stock(consultas, carpeta, cantidad, inicio=0):
     return rutas
 
 
-def buscar(url_nota, consultas, carpeta, cantidad):
-    """Primero las fotos de la nota; si faltan, stock; si aún faltan, tarjetas de color."""
-    rutas = de_la_nota(url_nota, carpeta, maximo=cantidad)
-    minimo = max(4, min(cantidad, 5))
-    if len(rutas) < minimo:
-        print(f"   solo {len(rutas)} fotos de la nota, completo con stock")
-        rutas += stock(consultas, carpeta, minimo - len(rutas), inicio=len(rutas))
-    while len(rutas) < 4:
-        rutas.append(_tarjeta(os.path.join(carpeta, f"tarjeta{len(rutas)}.jpg"), len(rutas)))
-    return rutas[:cantidad]
+def _miniatura(ruta):
+    im = Image.open(ruta).convert("RGB")
+    im.thumbnail((360, 640))
+    b = io.BytesIO()
+    im.save(b, "JPEG", quality=72)
+    return b.getvalue()
+
+
+def commons(consultas, carpeta, cantidad, inicio=0):
+    """Fotos reales de Wikimedia Commons por nombre del club, lugar, institución o persona pública."""
+    os.makedirs(carpeta, exist_ok=True)
+    rutas, vistos = [], set()
+    for q in consultas[:5]:
+        if len(rutas) >= cantidad:
+            break
+        try:
+            r = requests.get("https://commons.wikimedia.org/w/api.php", headers=noticias.UA, timeout=25, params={
+                "action": "query", "format": "json", "generator": "search", "gsrsearch": q, "gsrnamespace": 6,
+                "gsrlimit": 8, "prop": "imageinfo", "iiprop": "url|size|mime", "iiurlwidth": 1280})
+            paginas = (r.json().get("query") or {}).get("pages", {}).values()
+        except Exception as e:
+            print("   ! Commons:", e)
+            continue
+        for pg in sorted(paginas, key=lambda x: x.get("index", 99)):
+            info = (pg.get("imageinfo") or [{}])[0]
+            url = info.get("thumburl") or info.get("url")
+            if not url or info.get("mime") not in ("image/jpeg", "image/png") or info.get("width", 0) < 800:
+                continue
+            if url in vistos or any(x in pg.get("title", "").lower() for x in ("logo", "escudo", "map", "mapa", "flag", "bandera", "diagram")):
+                continue
+            vistos.add(url)
+            try:
+                im = _descargar_imagen(url, "https://commons.wikimedia.org/")
+                if im is None:
+                    continue
+                p = os.path.join(carpeta, f"wiki{inicio + len(rutas)}.jpg")
+                componer_vertical(im).save(p, quality=90)
+                rutas.append(p)
+                if len(rutas) >= cantidad:
+                    break
+            except Exception as e:
+                print("   ! imagen Commons:", type(e).__name__, e)
+    return rutas
+
+
+def _curar(titulo, guion, rutas, ia):
+    """Quita las fotos que no tienen que ver con la noticia. Si la visión no responde, deja todas."""
+    if not rutas:
+        return []
+    ok = ia.curar_imagenes(titulo, guion, [(r, _miniatura(r)) for r in rutas])
+    if ok is None:
+        return rutas
+    if len(ok) < len(rutas):
+        print(f"   visión: {len(ok)} de {len(rutas)} fotos sirven")
+    return [rutas[i] for i in ok]
+
+
+def buscar(url_nota, g, carpeta, cantidad, ia):
+    """Fotos que de verdad ilustran la noticia: 1) las de la nota, 2) Wikimedia por entidades, 3) stock específico.
+    Cada tanda pasa por el revisor de visión. Devuelve las fotos válidas (puede ser menos de `cantidad`)."""
+    titulo, guion = g["titulo"], g["guion"]
+    validas = _curar(titulo, guion, de_la_nota(url_nota, carpeta, maximo=8), ia)
+    print(f"   fotos de la nota válidas: {len(validas)}")
+    if len(validas) < 5 and g.get("entidades"):
+        extra = _curar(titulo, guion, commons(g["entidades"], carpeta, 8, inicio=len(validas)), ia)
+        print(f"   fotos de Wikimedia válidas: {len(extra)}")
+        validas += extra
+    if len(validas) < 3:
+        extra = stock(g.get("imagenes", []), carpeta, 8, inicio=len(validas))
+        extra = _curar_estricto(titulo, guion, extra, ia)
+        print(f"   fotos de stock válidas: {len(extra)}")
+        validas += extra
+    if not validas:
+        validas = [_tarjeta(os.path.join(carpeta, f"tarjeta{i}.jpg"), i) for i in range(2)]
+    return validas[:cantidad]
+
+
+def _curar_estricto(titulo, guion, rutas, ia):
+    """Para stock: si la visión no responde, NO se usa (mejor ninguna que una foto cualquiera)."""
+    if not rutas:
+        return []
+    ok = ia.curar_imagenes(titulo, guion, [(r, _miniatura(r)) for r in rutas])
+    return [rutas[i] for i in ok] if ok else []

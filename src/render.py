@@ -1,9 +1,14 @@
-"""Arma el video vertical 1080x1920: imágenes con zoom, subtítulos animados y voz."""
-import math
+"""Arma el video vertical 1080x1920: fotos con movimiento suave, degradados, subtítulos con estilo y voz."""
 import os
 import subprocess
 
+from PIL import Image
+
 W, H, FPS = 1080, 1920, 30
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FUENTES_DIR = os.path.join(RAIZ, "assets", "fonts")
+AMARILLO = "&H0000D4FF&"       # #FFD400 en formato ASS (BGR)
+ESCALA = 3                     # se agranda la foto antes del zoom: evita el "temblor" por redondeo de píxeles
 
 
 def _run(cmd):
@@ -22,7 +27,6 @@ def duracion(archivo):
 
 
 def _t(seg):
-    """Segundos -> formato de tiempo ASS (h:mm:ss.cc)."""
     seg = max(0.0, seg)
     h = int(seg // 3600)
     m = int((seg % 3600) // 60)
@@ -34,39 +38,70 @@ def _limpiar(txt):
     return txt.replace("{", "(").replace("}", ")").replace("\n", " ").strip()
 
 
+def crear_degradado(ruta):
+    """Capa con sombra suave abajo (para leer los subtítulos) y arriba (para el titular)."""
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    px = im.load()
+    for y in range(H):
+        a = 0.0
+        if y > H * 0.42:                         # abajo: de 0 a 78 % de negro
+            f = (y - H * 0.42) / (H * 0.58)
+            a = max(a, 0.78 * (f ** 1.4))
+        if y < H * 0.24:                         # arriba: 55 % a 0
+            f = 1 - y / (H * 0.24)
+            a = max(a, 0.55 * (f ** 1.6))
+        if a > 0:
+            v = int(255 * min(a, 1))
+            for x in range(W):
+                px[x, y] = (0, 0, 0, v)
+    im.save(ruta)
+
+
+def _partir_titular(tit, ancho=18, max_lineas=3):
+    palabras, lineas, actual = tit.split(), [], ""
+    for p in palabras:
+        if len(actual) + len(p) + 1 > ancho and actual:
+            lineas.append(actual)
+            actual = p
+        else:
+            actual = (actual + " " + p).strip()
+    if actual:
+        lineas.append(actual)
+    if len(lineas) > max_lineas:
+        lineas = lineas[:max_lineas - 1] + [" ".join(lineas[max_lineas - 1:])]
+    return "\\N".join(lineas)
+
+
 def crear_ass(palabras, titulo, dur, ruta):
-    """palabras: lista de (texto, inicio_seg, fin_seg). Subtítulos de 2-4 palabras
-    con la palabra activa resaltada en amarillo."""
+    """palabras: lista de (texto, inicio_seg, fin_seg)."""
     enc = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}
 PlayResY: {H}
-WrapStyle: 0
+WrapStyle: 2
+ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
-Style: Sub,DejaVu Sans,74,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,7,3,2,60,60,520,1
-Style: Titulo,DejaVu Sans,64,&H00FFFFFF,&H00FFFFFF,&HC8000000,&HC8000000,-1,0,0,0,100,100,0,0,3,22,0,8,50,50,170,1
+Style: Sub,Poppins,78,&H00FFFFFF,&H00FFFFFF,&H00101010,&H96000000,-1,0,0,0,100,100,0,0,1,7,3,2,60,60,340,1
+Style: Titulo,Poppins,68,&H00FFFFFF,&H00FFFFFF,&H00101010,&H00101010,-1,0,0,0,100,100,0,0,1,6,3,8,70,70,120,1
+Style: Barra,Poppins,20,&H0000D4FF,&H0000D4FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
 
 [Events]
 Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 """
     ev = []
-    # Titular grande los primeros 4 segundos (cortado a 2 líneas)
-    tit = _limpiar(titulo)
-    if len(tit) > 34:
-        corte = tit.rfind(" ", 0, 34)
-        corte = corte if corte > 10 else 34
-        tit = tit[:corte] + "\\N" + tit[corte:].strip()
-    ev.append(f"Dialogue: 1,{_t(0.2)},{_t(min(4.2, dur))},Titulo,,0,0,0,,{{\\fad(200,300)}}{tit}")
+    # Titular arriba (primeros 4,5 s): palabra final clave en amarillo
+    tit = _limpiar(titulo).upper()
+    ev.append(f"Dialogue: 1,{_t(0.15)},{_t(min(4.6, dur))},Titulo,,0,0,0,,{{\\fad(220,320)}}{_partir_titular(tit)}")
 
-    # Subtítulos por grupos de palabras
+    # Subtítulos: grupos cortos de 2-3 palabras, una sola línea cuando se puede
     grupos, g = [], []
     for p in palabras:
         g.append(p)
         fin_frase = p[0].rstrip().endswith((".", ",", "?", "!", ":", ";"))
         largo = sum(len(x[0]) + 1 for x in g)
-        if largo >= 20 or len(g) >= 4 or (fin_frase and len(g) >= 2):
+        if largo >= 17 or len(g) >= 3 or (fin_frase and len(g) >= 2):
             grupos.append(g)
             g = []
     if g:
@@ -74,47 +109,60 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 
     for gi, grupo in enumerate(grupos):
         for i, (txt, ini, fin) in enumerate(grupo):
-            # cada palabra resaltada hasta que empieza la siguiente
             fin_real = grupo[i + 1][1] if i + 1 < len(grupo) else (
                 grupos[gi + 1][0][1] if gi + 1 < len(grupos) else fin + 0.3)
             partes = []
             for j, (t2, _, _) in enumerate(grupo):
-                t2 = _limpiar(t2).upper()
+                t2 = _limpiar(t2).upper().strip(".,;:¡!¿?\"")
                 if j == i:
-                    partes.append("{\\c&H00D7FF&}" + t2 + "{\\r}")
+                    partes.append("{\\c" + AMARILLO + "\\fscx100\\fscy100\\t(0,110,\\fscx112\\fscy112)\\t(110,220,\\fscx100\\fscy100)}" + t2 + "{\\r}")
                 else:
                     partes.append(t2)
-            ev.append(f"Dialogue: 2,{_t(ini)},{_t(fin_real)},Sub,,0,0,0,,{' '.join(partes)}")
+            ev.append(f"Dialogue: 2,{_t(ini)},{_t(fin_real)},Sub,,0,0,0,,{{\\fad(40,0)}}{' '.join(partes)}")
 
+    # Barra de progreso fina abajo del todo
+    ev.append(f"Dialogue: 3,{_t(0)},{_t(dur)},Barra,,0,0,0,,{{\\pos(0,0)\\clip(0,{H-12},0,{H})\\t(0,{dur:.2f},\\clip(0,{H-12},{W},{H}))\\p1}}m 0 0 l {W} 0 l {W} {H} l 0 {H}")
 
     with open(ruta, "w", encoding="utf-8") as f:
         f.write(enc + "\n".join(ev) + "\n")
 
 
 def _segmento(img, dur, salida, i):
+    """Movimiento suave (varias variantes) sobre la foto ya compuesta en vertical."""
     frames = max(1, int(round(dur * FPS)))
-    if i % 2 == 0:
-        z = f"1+0.14*on/{frames}"
-    else:
-        z = f"1.14-0.14*on/{frames}"
+    variante = i % 4
+    zmax = 0.10
+    if variante == 0:      # acercar al centro
+        z = f"1+{zmax}*on/{frames}"
+        x, y = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+    elif variante == 1:    # alejar
+        z = f"{1+zmax}-{zmax}*on/{frames}"
+        x, y = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+    elif variante == 2:    # acercar mientras se desplaza hacia arriba
+        z = f"1.06+{zmax*0.6}*on/{frames}"
+        x, y = "iw/2-(iw/zoom/2)", f"(ih-ih/zoom)*(1-on/{frames})"
+    else:                  # acercar mientras se desplaza hacia abajo
+        z = f"1.06+{zmax*0.6}*on/{frames}"
+        x, y = "iw/2-(iw/zoom/2)", f"(ih-ih/zoom)*(on/{frames})"
     vf = (
-        f"scale={int(W*1.1)}:{int(H*1.1)}:force_original_aspect_ratio=increase,"
-        f"crop={int(W*1.1)}:{int(H*1.1)},"
-        f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={W}x{H}:fps={FPS},"
+        f"scale={W*ESCALA}:{H*ESCALA}:flags=lanczos,"
+        f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={W}x{H}:fps={FPS},"
         "format=yuv420p"
     )
     _run(["ffmpeg", "-y", "-loglevel", "error", "-i", img, "-vf", vf,
           "-frames:v", str(frames), "-r", str(FPS), "-c:v", "libx264",
-          "-preset", "veryfast", "-crf", "22", salida])
+          "-preset", "veryfast", "-crf", "20", salida])
 
 
-def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp):
+def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=6.5):
     os.makedirs(carpeta_tmp, exist_ok=True)
     dur = duracion(audio) + 0.4
-    n = len(imagenes)
-    por_img = dur / n
+    # si hay pocas fotos se repiten (con otro movimiento) para que el ritmo no sea lento
+    n_seg = max(len(imagenes), min(10, round(dur / seg_por_foto)))
+    secuencia = [imagenes[k % len(imagenes)] for k in range(n_seg)]
+    por_img = dur / n_seg
     segs = []
-    for i, img in enumerate(imagenes):
+    for i, img in enumerate(secuencia):
         s = os.path.join(carpeta_tmp, f"seg{i}.mp4")
         _segmento(img, por_img, s, i)
         segs.append(s)
@@ -129,10 +177,13 @@ def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp):
 
     ass = os.path.join(carpeta_tmp, "subs.ass")
     crear_ass(palabras, titulo, dur, ass)
+    grad = os.path.join(carpeta_tmp, "degradado.png")
+    crear_degradado(grad)
 
-    _run(["ffmpeg", "-y", "-loglevel", "error", "-i", base, "-i", audio,
-          "-vf", f"ass={ass}", "-map", "0:v", "-map", "1:a",
-          "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-          "-c:a", "aac", "-b:a", "128k", "-shortest",
+    fc = f"[0:v][1:v]overlay=0:0,ass=filename='{ass}':fontsdir='{FUENTES_DIR}'[v]"
+    _run(["ffmpeg", "-y", "-loglevel", "error", "-i", base, "-i", grad, "-i", audio,
+          "-filter_complex", fc, "-map", "[v]", "-map", "2:a",
+          "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+          "-c:a", "aac", "-b:a", "160k", "-shortest",
           "-movflags", "+faststart", salida])
     return salida

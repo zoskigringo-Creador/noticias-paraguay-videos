@@ -37,3 +37,31 @@ with mock.patch.object(imagenes.requests, "get", fake_get), \
     print(rutas)
     assert len(rutas) >= 1
 print("OK extras")
+
+# --- visión: filtra y ordena; si falla devuelve None
+import base64
+with mock.patch.object(ia, "_gemini", lambda partes, **k: {"validas": [2, 0, 0, 9]}):
+    assert ia.curar_imagenes("t", "g", [("a", b"x"), ("b", b"x"), ("c", b"x")]) == [2, 0]
+with mock.patch.object(ia, "_gemini", lambda partes, **k: (_ for _ in ()).throw(RuntimeError("x"))):
+    assert ia.curar_imagenes("t", "g", [("a", b"x")]) is None
+import tempfile
+d = tempfile.mkdtemp()
+rutas = []
+for i in range(3):
+    p = os.path.join(d, f"{i}.jpg"); Image.new("RGB", (1080, 1920), (i * 50, 9, 9)).save(p); rutas.append(p)
+with mock.patch.object(ia, "curar_imagenes", lambda t, g, c: [1]):
+    assert imagenes._curar("t", "g", rutas, ia) == [rutas[1]]
+    assert imagenes._curar_estricto("t", "g", rutas, ia) == [rutas[1]]
+with mock.patch.object(ia, "curar_imagenes", lambda t, g, c: None):
+    assert imagenes._curar("t", "g", rutas, ia) == rutas        # nota/wiki: confiar
+    assert imagenes._curar_estricto("t", "g", rutas, ia) == []  # stock: mejor ninguna
+# Commons simulado
+resp = {"query": {"pages": {"1": {"index": 1, "title": "File:Estadio.jpg", "imageinfo": [{"thumburl": "https://u/e.jpg", "mime": "image/jpeg", "width": 1280}]},
+                            "2": {"index": 2, "title": "File:Logo club.png", "imageinfo": [{"thumburl": "https://u/l.png", "mime": "image/png", "width": 1280}]}}}}
+class R:
+    def json(self): return resp
+with mock.patch.object(imagenes.requests, "get", lambda *a, **k: R()), \
+     mock.patch.object(imagenes, "_descargar_imagen", lambda u, ref: Image.new("RGB", (1200, 800), (1, 2, 3))):
+    w = imagenes.commons(["Estadio"], tempfile.mkdtemp(), 4)
+    assert len(w) == 1, w
+print("OK visión/commons")

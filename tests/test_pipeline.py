@@ -9,11 +9,11 @@ NOTI = [{"titulo": f"Noticia de prueba número {i} sobre el apagón y el clima e
          "fuente": ["ABC Color", "Última Hora"][i % 2], "futbol": i % 3 == 0} for i in range(12)]
 
 def fake_gemini(prompt, json_mode=True, reintentos=5):
-    if "elegidas" in prompt:
-        return {"elegidas": [0, 3, 1, 2, 4]}
+    if isinstance(prompt, str) and "elegidas" in prompt:
+        return {"elegidas": [{"n": 0, "motivo": "clima"}, {"n": 3, "motivo": "ANDE"}, 1, 2, 4]}
     return {"titulo": "Apagón en Asunción: lo que tenés que saber",
             "guion": " ".join(["La ANDE informó que el servicio se normalizará pronto según ABC Color."] * 10),
-            "imagenes": ["power outage city night"], "hashtags": ["#Paraguay", "#ANDE"],
+            "imagenes": ["power outage city night"], "entidades": ["ANDE Paraguay"], "hashtags": ["#Paraguay", "#ANDE"],
             "descripcion": "Resumen del día."}
 
 def fake_tts(texto, voz_, futbol, wav):

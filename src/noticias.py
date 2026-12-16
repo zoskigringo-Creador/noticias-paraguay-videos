@@ -1,4 +1,5 @@
 """Lee noticias de los diarios paraguayos (RSS y, si falla, la portada) + tendencias."""
+import json
 import re
 import time
 from urllib.parse import urljoin, urlparse
@@ -108,12 +109,40 @@ def recolectar():
 
 
 def tendencias():
-    """Búsquedas en tendencia en Paraguay (Google Trends) como pista de lo que la gente consume."""
+    """Búsquedas en tendencia en Paraguay (Google Trends) con su volumen aproximado."""
     txt = _get(TRENDS_RSS)
     if not txt:
         return []
     feed = feedparser.parse(txt)
-    return [e.title for e in feed.entries[:25]]
+    out = []
+    for e in feed.entries[:25]:
+        trafico = e.get("ht_approx_traffic") or ""
+        out.append(f"{e.title} ({trafico})" if trafico else e.title)
+    return out
+
+
+def mas_leidas(fuentes=None):
+    """Mejor esfuerzo: títulos de los bloques 'lo más leído / más visto' de las portadas."""
+    out = []
+    for f in (fuentes or FUENTES):
+        html = _get(f["home"])
+        if not html:
+            continue
+        soup = BeautifulSoup(html, "html.parser")
+        for h in soup.find_all(string=re.compile(r"m[aá]s\s+(le[ií]d|visto|popular)", re.I)):
+            cont = h.find_parent(["section", "div", "aside"])
+            for _ in range(3):
+                if cont and len(cont.find_all("a", href=True)) >= 3:
+                    break
+                cont = cont.find_parent(["section", "div", "aside"]) if cont else None
+            if not cont:
+                continue
+            for a in cont.find_all("a", href=True)[:8]:
+                t = " ".join(a.get_text(" ", strip=True).split())
+                if len(t) > 30:
+                    out.append(urljoin(f["home"], a["href"]).split("?")[0])
+            break
+    return out
 
 
 def leer_articulo(url):
@@ -173,6 +202,17 @@ def imagenes_articulo(url, maximo=8):
     for prop in ("og:image", "og:image:secure_url", "twitter:image"):
         for m in soup.find_all("meta", attrs={"property": prop}) + soup.find_all("meta", attrs={"name": prop}):
             agregar(m.get("content"))
+    for sc in soup.find_all("script", type="application/ld+json"):
+        try:
+            datos = json.loads(sc.string or "")
+        except Exception:
+            continue
+        for d in (datos if isinstance(datos, list) else [datos]):
+            if not isinstance(d, dict):
+                continue
+            im = d.get("image")
+            for x in (im if isinstance(im, list) else [im]):
+                agregar(x.get("url") if isinstance(x, dict) else x)
     cuerpo = soup.find("article") or soup.find("main") or soup
     for im in cuerpo.find_all("img"):
         u = None
@@ -186,4 +226,20 @@ def imagenes_articulo(url, maximo=8):
     for src in cuerpo.find_all("source"):
         if src.get("srcset"):
             agregar(_mejor_srcset(src["srcset"], url))
-    return out[:maximo]
+    return [_agrandar(u) for u in out[:maximo]]
+
+
+def _agrandar(u):
+    """Los diarios con Arc Resizer sirven miniaturas por defecto: pedimos más ancho si el enlace lo permite."""
+    if "/resizer/" in u and "width=" in u:
+        try:
+            w = int(re.search(r"width=(\d+)", u).group(1))
+            h = re.search(r"height=(\d+)", u)
+            if w < 1000:
+                k = 1280 / w
+                u = re.sub(r"width=\d+", "width=1280", u)
+                if h:
+                    u = re.sub(r"height=\d+", f"height={int(int(h.group(1)) * k)}", u)
+        except Exception:
+            pass
+    return u

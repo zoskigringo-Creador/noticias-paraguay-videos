@@ -48,7 +48,7 @@ def _api(metodo, **kw):
     return requests.post(f"https://api.telegram.org/bot{tok}/{metodo}", timeout=300, **kw)
 
 
-def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url):
+def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url, motivo=""):
     chat = chat_id()
     with open(ruta, "rb") as f:
         r = _api("sendVideo", data={"chat_id": chat, "supports_streaming": "true",
@@ -57,7 +57,8 @@ def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url):
     if r.status_code != 200:
         print("   ! Telegram video:", r.status_code, r.text[:300])
         return False
-    texto = (f"{titulo}\n\n{descripcion}\n\n{' '.join(hashtags)}\n\n(Nota original, solo para vos, NO publicar: {fuente_url})")
+    radar = f"\n\nRadar: {motivo}" if motivo else ""
+    texto = (f"{titulo}\n\n{descripcion}\n\n{' '.join(hashtags)}\n\n(Nota original, solo para vos, NO publicar: {fuente_url}){radar}")
     _api("sendMessage", data={"chat_id": chat, "text": texto[:4000], "disable_web_page_preview": "true"})
     return True
 
