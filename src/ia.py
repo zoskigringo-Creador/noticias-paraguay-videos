@@ -260,3 +260,18 @@ Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve
     except Exception as e:
         print("   ! no pude revisar las imágenes con visión:", e)
         return None
+
+
+def consultas_stock(titulo, guion):
+    """Segundo intento: búsquedas de stock en inglés que muestren la ESCENA de la noticia (qué se vería si hubiera una cámara ahí)."""
+    try:
+        r = _gemini(f"""Noticia: {titulo}
+Relato: {guion}
+Imaginá qué se vería en cámara en esta noticia (la escena, el lugar, la situación, la gente, los objetos).
+Dame 6 búsquedas de fotos de stock en INGLÉS, de 2-4 palabras, que muestren esa escena de forma realista (sin nombres propios, sin marcas).
+Ejemplos: para una crecida del río -> "river flood houses", "flooded street evacuation", "river water level rising".
+Respondé SOLO JSON: {{"consultas": ["..."]}}""")
+        return [q for q in r.get("consultas", []) if isinstance(q, str)][:6]
+    except Exception as e:
+        print("   ! consultas_stock:", e)
+        return []

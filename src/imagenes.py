@@ -242,6 +242,14 @@ def buscar(url_nota, g, carpeta, cantidad, ia, relacionadas=()):
         fuentes["stock"] = len(extra)
         print(f"   fotos de stock válidas: {len(extra)}")
         validas += extra
+    if len(validas) < 2:
+        print("   pocas fotos buenas, segundo intento con escenas del hecho")
+        simples = [" ".join(e.split()[:2]) for e in (g.get("entidades") or [])]
+        extra = _curar(titulo, guion, commons(simples, carpeta, 6, inicio=400), ia) if simples else []
+        extra += _curar_estricto(titulo, guion, stock(ia.consultas_stock(titulo, guion), carpeta, 8, inicio=500), ia)
+        fuentes["segundo intento"] = len(extra)
+        print(f"   fotos del segundo intento válidas: {len(extra)}")
+        validas += extra
     if not validas:
         validas = [_tarjeta(os.path.join(carpeta, f"tarjeta{i}.jpg"), i) for i in range(2)]
     resumen = ", ".join(f"{k} {v}" for k, v in fuentes.items() if v)
