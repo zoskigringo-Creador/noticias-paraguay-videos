@@ -370,7 +370,7 @@ def _tokens(t):
     return {w for w in re.findall(r"[a-z0-9]{4,}", t) if w not in _STOP}
 
 
-def relacionadas(noticia, todas, minimo=0.3, maximo=3):
+def relacionadas(noticia, todas, minimo=0.3, maximo=4):
     """Notas de otros diarios que hablan de lo mismo (para tomar más fotos del mismo hecho)."""
     a = _tokens(noticia["titulo"])
     out = []
@@ -381,6 +381,6 @@ def relacionadas(noticia, todas, minimo=0.3, maximo=3):
         if not a or not b:
             continue
         comun = len(a & b)
-        if comun >= 3 or comun / len(a | b) >= minimo:
+        if comun >= 3 or comun / len(a | b) >= minimo or (comun >= 2 and comun / min(len(a), len(b)) >= 0.5):
             out.append((comun / len(a | b), n["url"]))
     return [u for _, u in sorted(out, reverse=True)[:maximo]]

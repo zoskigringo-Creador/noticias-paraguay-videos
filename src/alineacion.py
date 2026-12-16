@@ -14,9 +14,15 @@ def _norm(w):
 def reconocer(mp3, modelo="small"):
     """Devuelve [(palabra, inicio, fin)] reconocidas en el audio, o None si no se pudo."""
     try:
+        import subprocess
+
+        import numpy as np
         from faster_whisper import WhisperModel
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", mp3, "-f", "f32le", "-ac", "1", "-ar", "16000", "-"],
+                             capture_output=True, check=True).stdout
+        audio = np.frombuffer(raw, dtype=np.float32)      # se pasa decodificado: evita depender de PyAV
         m = WhisperModel(modelo, device="cpu", compute_type="int8")
-        segs, _ = m.transcribe(mp3, language="es", word_timestamps=True, vad_filter=False, beam_size=1)
+        segs, _ = m.transcribe(audio, language="es", word_timestamps=True, vad_filter=False, beam_size=1)
         return [(w.word.strip(), float(w.start), float(w.end)) for s in segs for w in (s.words or [])]
     except Exception as e:
         print("   ! no pude reconocer el audio para sincronizar:", type(e).__name__, str(e)[:150])
