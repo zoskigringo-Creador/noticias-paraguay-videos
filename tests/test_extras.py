@@ -1,0 +1,39 @@
+"""Pruebas de: quitar nombres de medios, imágenes de la nota, composición vertical."""
+import os, sys, io
+from unittest import mock
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+os.environ["GEMINI_API_KEY"] = "x"
+import ia, noticias, imagenes
+from PIL import Image
+
+t = "La ANDE anunció cortes. Según ABC Color habrá lluvia el lunes. El dólar sube. Se espera calor. Mirá en Telefuturo el detalle. Y vos, ¿qué pensás? Seguinos."
+r = ia._sin_medios(t)
+print(r)
+for m in ["ABC", "Última Hora", "La Nación", "Telefuturo"]:
+    assert m not in r, m
+assert "ANDE" in r and "dólar" in r
+
+html = """<html><head><meta property="og:image" content="https://cdn.x/foto1.jpg?auth=1"></head><body><article>
+<img src="/logo.png"><img srcset="/a-400.jpg 400w, /a-1200.jpg 1200w" width="800"><img data-src="https://cdn.x/foto2.jpg"><img src="/icons/share.png"></article></body></html>"""
+with mock.patch.object(noticias, "_get", lambda u, timeout=20: html):
+    urls = noticias.imagenes_articulo("https://x.py/nota")
+print(urls)
+assert urls[0].endswith("foto1.jpg?auth=1") and any("a-1200" in u for u in urls) and any("foto2" in u for u in urls)
+assert not any("logo" in u or "share" in u for u in urls)
+
+for size in [(1600, 900), (900, 1600), (3000, 600), (1000, 1000)]:
+    im = imagenes.componer_vertical(Image.new("RGB", size, (200, 50, 50)))
+    assert im.size == (1080, 1920), im.size
+
+def fake_get(url, timeout=30, headers=None):
+    b = io.BytesIO(); Image.effect_noise((1400, 900), 80).convert("RGB").save(b, "JPEG", quality=95)
+    class R: status_code = 200; content = b.getvalue()
+    return R
+import tempfile
+with mock.patch.object(imagenes.requests, "get", fake_get), \
+     mock.patch.object(noticias, "imagenes_articulo", lambda u, m=8: ["https://a/1.jpg", "https://a/2.jpg"]):
+    d = tempfile.mkdtemp()
+    rutas = imagenes.de_la_nota("https://x.py/n", d, 5)
+    print(rutas)
+    assert len(rutas) >= 1
+print("OK extras")

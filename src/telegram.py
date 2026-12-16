@@ -57,7 +57,7 @@ def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url):
     if r.status_code != 200:
         print("   ! Telegram video:", r.status_code, r.text[:300])
         return False
-    texto = (f"{titulo}\n\n{descripcion}\n\n{' '.join(hashtags)}\n\nFuente: {fuente_url}")
+    texto = (f"{titulo}\n\n{descripcion}\n\n{' '.join(hashtags)}\n\n(Nota original, solo para vos, NO publicar: {fuente_url})")
     _api("sendMessage", data={"chat_id": chat, "text": texto[:4000], "disable_web_page_preview": "true"})
     return True
 

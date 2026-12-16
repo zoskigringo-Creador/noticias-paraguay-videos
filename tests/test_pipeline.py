@@ -16,15 +16,27 @@ def fake_gemini(prompt, json_mode=True, reintentos=5):
             "imagenes": ["power outage city night"], "hashtags": ["#Paraguay", "#ANDE"],
             "descripcion": "Resumen del día."}
 
-async def fake_sint(texto, voz_, rate, mp3):
-    subprocess.run(["ffmpeg","-y","-loglevel","error","-f","lavfi","-i","sine=frequency=200:duration=40","-c:a","libmp3lame",mp3],check=True)
-    ws = texto.split(); return [(w, i*0.5, i*0.5+0.4) for i, w in enumerate(ws)]
+def fake_tts(texto, voz_, futbol, wav):
+    subprocess.run(["ffmpeg","-y","-loglevel","error","-f","lavfi","-i","sine=frequency=200:duration=62","-ar","24000","-ac","1",wav],check=True)
+    return True
 
+def fake_notaimgs(url, carpeta, maximo=8, inicio=0):
+    from PIL import Image
+    os.makedirs(carpeta, exist_ok=True); out=[]
+    for i in range(3):
+        p=os.path.join(carpeta, f"nota{i}.jpg")
+        imagenes.componer_vertical(Image.new("RGB",(1600,900),(40*i+30,90,150))).save(p); out.append(p)
+    return out
+
+import imagenes
 with mock.patch.object(noticias, "recolectar", lambda: [dict(n) for n in NOTI]), \
      mock.patch.object(noticias, "tendencias", lambda: ["apagón", "olimpia"]), \
      mock.patch.object(noticias, "leer_articulo", lambda u: "texto"), \
      mock.patch.object(ia, "_gemini", fake_gemini), \
-     mock.patch.object(voz, "_sintetizar", fake_sint), \
+     mock.patch.object(voz, "_gemini_tts", fake_tts), \
+     mock.patch.object(voz, "_modelos_tts", lambda k: ["m"]), \
+     mock.patch.object(imagenes, "de_la_nota", fake_notaimgs), \
+     mock.patch.object(imagenes, "stock", lambda *a, **k: []), \
      mock.patch.object(sys, "argv", ["main", "--tanda", "tarde", "--cantidad", "2", "--sin-telegram"]):
     main.main()
 print(sorted(os.listdir(os.path.join(main.RAIZ, "salida"))))

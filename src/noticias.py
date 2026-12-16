@@ -20,7 +20,19 @@ def es_futbol(titulo, url=""):
     return any(re.search(r"\b" + re.escape(p) + r"\b", t) for p in PALABRAS_FUTBOL)
 
 
+_CACHE = {}
+
+
 def _get(url, timeout=20):
+    if url in _CACHE:
+        return _CACHE[url]
+    html = _get_directo(url, timeout)
+    if html and len(_CACHE) < 40:
+        _CACHE[url] = html
+    return html
+
+
+def _get_directo(url, timeout=20):
     try:
         r = requests.get(url, headers=UA, timeout=timeout)
         if r.status_code == 200:
@@ -123,5 +135,55 @@ def leer_articulo(url):
     return "\n".join(partes)[:2500]
 
 
-def imagen_og(url):
-    return None  # no usamos fotos de los diarios (derechos de autor)
+_MAL = re.compile(r"logo|icon|favicon|avatar|sprite|placeholder|banner|publicidad|/ads?/|pixel|blank|default|1x1|facebook|twitter|whatsapp|share", re.I)
+
+
+def _mejor_srcset(srcset, base):
+    mejor, ancho = None, -1
+    for parte in srcset.split(","):
+        trozos = parte.strip().split()
+        if not trozos:
+            continue
+        w = 0
+        if len(trozos) > 1 and trozos[1].endswith("w") and trozos[1][:-1].isdigit():
+            w = int(trozos[1][:-1])
+        if w >= ancho:
+            mejor, ancho = urljoin(base, trozos[0]), w
+    return mejor
+
+
+def imagenes_articulo(url, maximo=8):
+    """URLs de las fotos de la propia nota (portada og:image primero, luego las del cuerpo)."""
+    html = _get(url)
+    if not html:
+        return []
+    soup = BeautifulSoup(html, "html.parser")
+    out = []
+
+    def agregar(u):
+        if not u or u.startswith("data:"):
+            return
+        u = urljoin(url, u.strip())
+        if not u.startswith("http") or _MAL.search(urlparse(u).path):
+            return
+        clave = u.split("?")[0]
+        if all(clave != x.split("?")[0] for x in out):
+            out.append(u)
+
+    for prop in ("og:image", "og:image:secure_url", "twitter:image"):
+        for m in soup.find_all("meta", attrs={"property": prop}) + soup.find_all("meta", attrs={"name": prop}):
+            agregar(m.get("content"))
+    cuerpo = soup.find("article") or soup.find("main") or soup
+    for im in cuerpo.find_all("img"):
+        u = None
+        if im.get("srcset"):
+            u = _mejor_srcset(im["srcset"], url)
+        u = u or im.get("data-src") or im.get("data-lazy-src") or im.get("src")
+        w = str(im.get("width", "")).replace("px", "")
+        if w.isdigit() and int(w) < 300:
+            continue
+        agregar(u)
+    for src in cuerpo.find_all("source"):
+        if src.get("srcset"):
+            agregar(_mejor_srcset(src["srcset"], url))
+    return out[:maximo]

@@ -121,37 +121,71 @@ Responde SOLO JSON: {{"elegidas": [numeros de las noticias, en orden de importan
     return fut + resto
 
 
+_MEDIOS = ["ABC Color", "ABC", "Última Hora", "Ultima Hora", "Telefuturo", "La Nación", "La Nacion", "Hoy", "NPY", "Unicanal",
+           "ultimahora.com", "abc.com.py", "telefuturo.com.py", "lanacion.com.py", "D10", "Noticias Paraguay"]
+
+
+def _tiene_medio(txt):
+    return any(re.search(r"(?<!\w)" + re.escape(m) + r"(?!\w)", txt, flags=re.I) for m in _MEDIOS)
+
+
+def _sin_medios(txt, por_frases=True):
+    """Quita menciones a diarios/canales. En el guion elimina la frase entera para no dejarla rota."""
+    if not _tiene_medio(txt):
+        return txt
+    if por_frases:
+        frases = re.split(r"(?<=[.!?])\s+", txt)
+        buenas = [f for f in frases if not _tiene_medio(f)]
+        if len(buenas) >= 5:
+            return " ".join(buenas)
+    for m in sorted(_MEDIOS, key=len, reverse=True):
+        txt = re.sub(r"(?<!\w)" + re.escape(m) + r"(?!\w)", "", txt, flags=re.I)
+    txt = re.sub(r"\b(según|segun)\s*([,.;])", r"\2", txt, flags=re.I)
+    return re.sub(r"\s{2,}", " ", re.sub(r"\s+([,.;:!?])", r"\1", txt)).strip()
+
+
 def guion(noticia, contexto, tanda, es_futbol):
-    saludo = {"manana": "Es la tanda de la mañana (puedes abrir con un saludo breve de buenos días)",
+    saludo = {"manana": "Es la tanda de la mañana (podés abrir con un 'buen día' breve, pero el gancho va primero)",
               "tarde": "Es la tanda de la tarde",
-              "noche": "Es la tanda de la noche (cierra con tono de resumen del día)"}.get(tanda, "")
-    prompt = f"""Eres guionista de videos verticales de noticias de Paraguay (TikTok, Reels, Shorts). {saludo}.
-Escribe el guion de UN video de unos 55 segundos (entre 125 y 145 palabras) sobre esta noticia.
+              "noche": "Es la tanda de la noche (podés cerrar con tono de 'lo que dejó el día')"}.get(tanda, "")
+    prompt = f"""Sos guionista estrella de videos verticales de noticias para el público de Paraguay (TikTok, Reels, Shorts). {saludo}.
+Escribí el guion de UN video de unos 50 segundos (entre 115 y 135 palabras) sobre esta noticia. Se lo va a leer una voz en off, así que tiene que sonar a una persona CONTANDO ALGO A UN AMIGO, no a un locutor leyendo un diario.
 
-TITULAR: {noticia['titulo']}
-FUENTE: {noticia['fuente']}
-TEXTO DE REFERENCIA (úsalo solo para entender los hechos):
-{contexto or '(sin texto; básate solo en el titular y no inventes datos)'}
+TITULAR (solo referencia, no lo copies): {noticia['titulo']}
+TEXTO DE REFERENCIA (usalo solo para entender los hechos):
+{contexto or '(sin texto; basate solo en el titular y no inventes datos)'}
 
-Reglas OBLIGATORIAS:
-- Reescribe con tus propias palabras. NO copies frases del texto original.
-- Primera frase: un gancho fuerte que haga seguir viendo (pregunta o dato llamativo).
-- Español claro, ritmo ágil, entretenido, cercano; puedes usar un toque de voseo paraguayo ("vos", "tenés") sin exagerar. Frases cortas.
-- Menciona la fuente UNA vez de forma natural ("según {noticia['fuente']}").
-- Usa solo hechos del texto/titular. Nada de inventar cifras, nombres ni declaraciones.
-- Personas o empresas investigadas: usa "según reportes", "presuntamente"; no acuses ni insultes.
-- Sin humor sobre tragedias. Nada de emojis ni hashtags dentro del guion.
-- Termina con un cierre breve invitando a seguir el canal o a comentar.
-{"- Es de FÚTBOL: tono de relator entusiasta pero respetuoso." if es_futbol else ""}
-- Números y siglas escritos para ser leídos en voz alta (ej. "diecinueve millones de dólares", "A N D E" -> "la ANDE").
+ESTRUCTURA (obligatoria):
+1. GANCHO (máx. 12 palabras): una pregunta, un dato que sorprende o algo que toca el bolsillo/la vida diaria. Nada de "Hola", "Atención" ni "Última hora".
+2. QUÉ PASÓ: lo central en 2-3 frases cortas, con el dato más fuerte.
+3. POR QUÉ TE IMPORTA: qué cambia para la gente, para el hincha, para el bolsillo. Esto es lo que engancha.
+4. UN DETALLE que casi nadie nota o un giro (solo si sale del texto).
+5. CIERRE: una pregunta directa para que comenten ("¿Y vos qué pensás?", "¿Te afecta?", "¿Quién gana el clásico?") + invitación corta a seguir el canal.
 
-También devuelve:
-- "titulo": título corto y llamativo (máx 70 caracteres), sin comillas.
-- "imagenes": 6 búsquedas en INGLÉS de 2-4 palabras para fotos de stock que ilustren el tema de forma genérica (sin nombres de personas ni marcas). Ej: "power outage city night", "soccer stadium crowd".
+ESTILO:
+- Español paraguayo natural y cercano; voseo ("vos", "tenés", "mirá", "fijate") sin exagerar, sin lunfardo argentino.
+- Frases MUY cortas (6-14 palabras). Mezclá frases cortas con alguna un poco más larga para dar ritmo. Usá comas y puntos para marcar las pausas.
+- Palabras de todos los días. Cero lenguaje de comunicado oficial ni de diario ("se informó", "cabe destacar", "en ese contexto").
+- Podés usar expresiones suaves como "ojo", "y acá viene lo bueno", "ahora bien", pero no más de dos.
+{"- Es de FÚTBOL: tono de relator apasionado pero respetuoso, con emoción en los goles, resultados y polémicas." if es_futbol else ""}
+
+REGLAS OBLIGATORIAS:
+- NO nombres ningún diario, canal, portal, sitio web ni medio de prensa. Jamás digas "según ...", "informó ..." seguido de un medio. Contá los hechos como propios, con tus palabras. (Sí podés nombrar instituciones, empresas, clubes y personas que aparecen en la noticia.)
+- Reescribí con tus palabras; no copies frases del texto original.
+- Usá solo hechos del texto o del titular. No inventes cifras, nombres ni declaraciones.
+- Si hay personas o empresas investigadas: "según reportes", "presuntamente"; no acuses ni insultes.
+- Sin humor con tragedias. Sin emojis ni hashtags dentro del guion.
+- Números y siglas para leer en voz alta ("diecinueve millones de dólares", "la ANDE").
+
+También devolvé:
+- "titulo": título corto, fuerte y curioso (máx 60 caracteres), sin comillas, sin nombrar medios.
+- "imagenes": 6 búsquedas en INGLÉS de 2-4 palabras para fotos de stock genéricas de respaldo (sin nombres de personas ni marcas).
 - "hashtags": 7 hashtags (con #), mezcla de #Paraguay y del tema.
-- "descripcion": 1-2 frases para el pie del post.
+- "descripcion": 1-2 frases para el pie del post, con una pregunta; sin nombrar medios.
 
-Responde SOLO JSON con las claves: titulo, guion, imagenes, hashtags, descripcion."""
+Respondé SOLO JSON con las claves: titulo, guion, imagenes, hashtags, descripcion."""
     d = _gemini(prompt)
-    d["guion"] = re.sub(r"\s+", " ", d["guion"]).strip()
+    d["guion"] = _sin_medios(re.sub(r"\s+", " ", d["guion"]).strip())
+    d["titulo"] = _sin_medios(d.get("titulo", noticia["titulo"]), False)[:70]
+    d["descripcion"] = _sin_medios(d.get("descripcion", ""), False)
     return d

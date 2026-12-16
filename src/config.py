@@ -4,7 +4,12 @@ import os
 NOMBRE_CANAL = os.getenv("NOMBRE_CANAL", "NOTICIAS PARAGUAY")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
-# Voces de Paraguay de Microsoft Edge (gratis)
+# Voz principal: Gemini TTS (misma clave gratuita). Voces: Kore, Aoede, Zephyr, Leda, Sulafat (femeninas);
+# Puck, Fenrir, Charon, Orus, Achird (masculinas). Se puede cambiar con los secretos/variables VOZ_GEMINI.
+VOZ_GEMINI_NORMAL = "Aoede"
+VOZ_GEMINI_FUTBOL = "Fenrir"
+
+# Respaldo: voces de Paraguay de Microsoft Edge (gratis)
 VOZ_NORMAL = "es-PY-TaniaNeural"
 VOZ_FUTBOL = "es-PY-MarioNeural"
 

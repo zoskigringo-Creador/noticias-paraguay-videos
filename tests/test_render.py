@@ -13,5 +13,5 @@ for i, c in enumerate([(30, 80, 160), (160, 60, 60), (40, 130, 80), (120, 70, 15
 subprocess.run(["ffmpeg","-y","-loglevel","error","-f","lavfi","-i","sine=frequency=220:duration=12","-c:a","libmp3lame",f"{tmp}/a.mp3"],check=True)
 texto = "Esto es una prueba del sistema de subtítulos animados para noticias de Paraguay, con palabras resaltadas una por una, hoy mismo.".split()
 palabras = [(w, 0.5 + i*0.5, 0.5 + i*0.5 + 0.4) for i, w in enumerate(texto)]
-render.render(f"{tmp}/a.mp3", palabras, imgs, "Corte de luz en Asunción: qué dice la ANDE", "ABC Color", f"{tmp}/out.mp4", f"{tmp}/w")
+render.render(f"{tmp}/a.mp3", palabras, imgs, "Corte de luz en Asunción: qué dice la ANDE", f"{tmp}/out.mp4", f"{tmp}/w")
 print("ok", render.duracion(f"{tmp}/out.mp4"))

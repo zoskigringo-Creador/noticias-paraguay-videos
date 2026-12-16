@@ -3,8 +3,6 @@ import math
 import os
 import subprocess
 
-from config import NOMBRE_CANAL
-
 W, H, FPS = 1080, 1920, 30
 
 
@@ -36,7 +34,7 @@ def _limpiar(txt):
     return txt.replace("{", "(").replace("}", ")").replace("\n", " ").strip()
 
 
-def crear_ass(palabras, titulo, fuente, dur, ruta):
+def crear_ass(palabras, titulo, dur, ruta):
     """palabras: lista de (texto, inicio_seg, fin_seg). Subtítulos de 2-4 palabras
     con la palabra activa resaltada en amarillo."""
     enc = f"""[Script Info]
@@ -48,16 +46,12 @@ WrapStyle: 0
 [V4+ Styles]
 Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
 Style: Sub,DejaVu Sans,74,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,7,3,2,60,60,520,1
-Style: Banner,DejaVu Sans,44,&H00FFFFFF,&H00FFFFFF,&H002222C8,&H002222C8,-1,0,0,0,100,100,2,0,3,14,0,8,40,40,110,1
-Style: Titulo,DejaVu Sans,62,&H00FFFFFF,&H00FFFFFF,&HC8000000,&HC8000000,-1,0,0,0,100,100,0,0,3,22,0,8,50,50,260,1
-Style: Fuente,DejaVu Sans,40,&H00FFFFFF,&H00FFFFFF,&HB4000000,&HB4000000,0,0,0,0,100,100,0,0,3,14,0,2,40,40,160,1
+Style: Titulo,DejaVu Sans,64,&H00FFFFFF,&H00FFFFFF,&HC8000000,&HC8000000,-1,0,0,0,100,100,0,0,3,22,0,8,50,50,170,1
 
 [Events]
 Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 """
     ev = []
-    ev.append(f"Dialogue: 0,{_t(0)},{_t(dur)},Banner,,0,0,0,,{_limpiar(NOMBRE_CANAL)}")
-
     # Titular grande los primeros 4 segundos (cortado a 2 líneas)
     tit = _limpiar(titulo)
     if len(tit) > 34:
@@ -92,8 +86,6 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
                     partes.append(t2)
             ev.append(f"Dialogue: 2,{_t(ini)},{_t(fin_real)},Sub,,0,0,0,,{' '.join(partes)}")
 
-    if fuente:
-        ev.append(f"Dialogue: 1,{_t(max(0, dur - 3.5))},{_t(dur)},Fuente,,0,0,0,,{{\\fad(300,0)}}Fuente: {_limpiar(fuente)}")
 
     with open(ruta, "w", encoding="utf-8") as f:
         f.write(enc + "\n".join(ev) + "\n")
@@ -116,7 +108,7 @@ def _segmento(img, dur, salida, i):
           "-preset", "veryfast", "-crf", "22", salida])
 
 
-def render(audio, palabras, imagenes, titulo, fuente, salida, carpeta_tmp):
+def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp):
     os.makedirs(carpeta_tmp, exist_ok=True)
     dur = duracion(audio) + 0.4
     n = len(imagenes)
@@ -136,7 +128,7 @@ def render(audio, palabras, imagenes, titulo, fuente, salida, carpeta_tmp):
           "-i", lista, "-c", "copy", base])
 
     ass = os.path.join(carpeta_tmp, "subs.ass")
-    crear_ass(palabras, titulo, fuente, dur, ass)
+    crear_ass(palabras, titulo, dur, ass)
 
     _run(["ffmpeg", "-y", "-loglevel", "error", "-i", base, "-i", audio,
           "-vf", f"ass={ass}", "-map", "0:v", "-map", "1:a",
