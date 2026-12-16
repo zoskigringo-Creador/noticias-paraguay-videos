@@ -48,15 +48,34 @@ def _api(metodo, **kw):
     return requests.post(f"https://api.telegram.org/bot{tok}/{metodo}", timeout=300, **kw)
 
 
+def _medidas(ruta):
+    import subprocess
+    try:
+        o = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration",
+                            "-of", "default=nw=1:nk=1", ruta], capture_output=True, text=True).stdout.split()
+        return int(o[0]), int(o[1]), int(float(o[2]))
+    except Exception:
+        return 1080, 1920, 0
+
+
 def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url, motivo=""):
     chat = chat_id()
+    ancho, alto, dur = _medidas(ruta)
     with open(ruta, "rb") as f:
-        r = _api("sendVideo", data={"chat_id": chat, "supports_streaming": "true",
-                                    "caption": titulo[:200]},
+        r = _api("sendVideo", data={"chat_id": chat, "supports_streaming": "true", "caption": titulo[:200],
+                                    "width": ancho, "height": alto, "duration": dur},
                  files={"video": f})
     if r.status_code != 200:
         print("   ! Telegram video:", r.status_code, r.text[:300])
         return False
+    try:
+        v = r.json()["result"].get("video", {})
+        print(f"   Telegram recibió video {v.get('width')}x{v.get('height')} {os.path.getsize(ruta) / 1e6:.1f} MB")
+    except Exception:
+        pass
+    with open(ruta, "rb") as f:   # el original sin recomprimir, para publicar en Full HD
+        _api("sendDocument", data={"chat_id": chat, "caption": "Archivo original Full HD 1080x1920 (el que tenés que subir a TikTok/Reels)"},
+             files={"document": (os.path.basename(ruta), f)})
     radar = f"\n\nRadar: {motivo}" if motivo else ""
     texto = (f"{titulo}\n\n{descripcion}\n\n{' '.join(hashtags)}\n\n(Nota original, solo para vos, NO publicar: {fuente_url}){radar}")
     _api("sendMessage", data={"chat_id": chat, "text": texto[:4000], "disable_web_page_preview": "true"})

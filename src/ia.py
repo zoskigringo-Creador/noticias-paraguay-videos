@@ -12,6 +12,7 @@ from config import GEMINI_MODEL, MIN_FUTBOL_PROPORCION
 
 _MODELOS = []   # modelos a probar, en orden
 _MALOS = set()
+FOCOS = {}        # ruta de foto -> posición horizontal del sujeto (0-1), según la visión
 _TEMP = set()      # modelos saturados (503/429) que se descansan un rato
 
 
@@ -100,11 +101,24 @@ PERFIL_CONSUMO = """Qué consume el público paraguayo (según Google Trends/Yea
 - Política y seguridad interesan, pero con tono respetuoso y solo cuando afectan a la gente (nada de morbo ni tragedias con víctimas)."""
 
 
+def _intercalar(noticias, maximo):
+    """Reparte por turnos entre diarios para que los primeros de la lista no se coman el cupo."""
+    por = {}
+    for n in noticias:
+        por.setdefault(n["fuente"], []).append(n)
+    out = []
+    while len(out) < maximo and any(por.values()):
+        for k in list(por):
+            if por[k] and len(out) < maximo:
+                out.append(por[k].pop(0))
+    return out
+
+
 def elegir(noticias, tendencias, cantidad, mas_leidas=None):
     """Radar de consumo: elige las `cantidad` noticias con más potencial según lo que el país consume hoy."""
     min_fut = max(1, round(cantidad * MIN_FUTBOL_PROPORCION))
     leidas = set(mas_leidas or [])
-    lista = noticias[:100]
+    lista = _intercalar(noticias, 150)
     texto = "\n".join(f"{i}. [{n['fuente']}]{' [FUTBOL]' if n['futbol'] else ''}{' [MAS LEIDA]' if n['url'].split('?')[0] in leidas else ''} {n['titulo']}"
                       for i, n in enumerate(lista))
     prompt = f"""Sos analista de audiencia y editor de un canal de noticias de Paraguay para TikTok/Reels/Shorts.
@@ -244,13 +258,19 @@ SIRVE si muestra el tema, el lugar, las personas, el equipo/club, la institució
 NO SIRVE si es un logo, una publicidad, una captura de texto o un comunicado, una infografía ilegible, una foto de otro tema o sin relación
 (una ciudad cualquiera cuando se habla de un club), una imagen muy borrosa, o si tiene una marca de agua de otro medio muy grande.
 Luego ordená las que sirven según el orden en que mejor acompañan el relato (de la más representativa a la menos).
-Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve": true}}], "orden": [indices que sirven, en orden]}}"""}]
+Además, para cada imagen que sirve, indicá "fx": la posición horizontal del sujeto principal (0.0 = borde izquierdo, 0.5 = centro, 1.0 = borde derecho), para poder recortarla en vertical sin cortar lo importante.
+Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve": true, "fx": 0.5}}], "orden": [indices que sirven, en orden]}}"""}]
     for i, (_, jpg) in enumerate(candidatas):
         partes.append({"text": f"Imagen {i}:"})
         partes.append({"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpg).decode()}})
     try:
         res = _gemini(partes)
         for a in res.get("analisis", []):
+            try:
+                if isinstance(a.get("fx"), (int, float)) and 0 <= a.get("i", -1) < len(candidatas):
+                    FOCOS[candidatas[a["i"]][0]] = max(0.0, min(1.0, float(a["fx"])))
+            except Exception:
+                pass
             print(f"      img {a.get('i')}: {'OK ' if a.get('sirve') else 'NO '} {str(a.get('ve', ''))[:80]}")
         out = []
         for i in res.get("orden", res.get("validas", [])):

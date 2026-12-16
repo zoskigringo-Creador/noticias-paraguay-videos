@@ -44,9 +44,22 @@ def _get_directo(url, timeout=20):
     return None
 
 
+def _descubrir_rss(home):
+    """Busca el RSS declarado en la portada (<link rel="alternate" type="application/rss+xml">) y rutas típicas."""
+    urls = []
+    html = _get(home)
+    if html:
+        soup = BeautifulSoup(html, "html.parser")
+        for l in soup.find_all("link", rel=lambda r: r and "alternate" in r):
+            if "rss" in (l.get("type") or "") or "atom" in (l.get("type") or ""):
+                urls.append(urljoin(home, l.get("href", "")))
+    urls += [urljoin(home, x) for x in ("feed/", "rss", "rss.xml", "feed")]
+    return list(dict.fromkeys(u for u in urls if u.startswith("http")))[:5]
+
+
 def _desde_rss(fuente):
     out = []
-    for u in fuente["rss"]:
+    for u in (fuente["rss"] or _descubrir_rss(fuente["home"])):
         txt = _get(u)
         if not txt:
             continue

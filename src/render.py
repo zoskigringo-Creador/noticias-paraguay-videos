@@ -85,7 +85,6 @@ ScaledBorderAndShadow: yes
 Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
 Style: Sub,Poppins,78,&H00FFFFFF,&H00FFFFFF,&H00101010,&H96000000,-1,0,0,0,100,100,0,0,1,7,3,2,60,60,340,1
 Style: Titulo,Poppins,68,&H00FFFFFF,&H00FFFFFF,&H00101010,&H00101010,-1,0,0,0,100,100,0,0,1,6,3,8,70,70,120,1
-Style: Barra,Poppins,20,&H0000D4FF,&H0000D4FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
 
 [Events]
 Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
@@ -120,9 +119,6 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
                     partes.append(t2)
             ev.append(f"Dialogue: 2,{_t(ini)},{_t(fin_real)},Sub,,0,0,0,,{{\\fad(40,0)}}{' '.join(partes)}")
 
-    # Barra de progreso fina abajo del todo
-    ev.append(f"Dialogue: 3,{_t(0)},{_t(dur)},Barra,,0,0,0,,{{\\pos(0,0)\\clip(0,{H-12},0,{H})\\t(0,{dur:.2f},\\clip(0,{H-12},{W},{H}))\\p1}}m 0 0 l {W} 0 l {W} {H} l 0 {H}")
-
     with open(ruta, "w", encoding="utf-8") as f:
         f.write(enc + "\n".join(ev) + "\n")
 
@@ -151,7 +147,7 @@ def _segmento(img, dur, salida, i):
     )
     _run(["ffmpeg", "-y", "-loglevel", "error", "-i", img, "-vf", vf,
           "-frames:v", str(frames), "-r", str(FPS), "-c:v", "libx264",
-          "-preset", "veryfast", "-crf", "20", salida])
+          "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", salida])
 
 
 def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=6.5):
@@ -183,7 +179,9 @@ def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=
     fc = f"[0:v][1:v]overlay=0:0,ass=filename='{ass}':fontsdir='{FUENTES_DIR}'[v]"
     _run(["ffmpeg", "-y", "-loglevel", "error", "-i", base, "-i", grad, "-i", audio,
           "-filter_complex", fc, "-map", "[v]", "-map", "2:a",
-          "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-          "-c:a", "aac", "-b:a", "160k", "-shortest",
+          "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-profile:v", "high", "-level", "4.2",
+          "-maxrate", "16M", "-bufsize", "32M", "-pix_fmt", "yuv420p", "-r", str(FPS),
+          "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+          "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest",
           "-movflags", "+faststart", salida])
     return salida

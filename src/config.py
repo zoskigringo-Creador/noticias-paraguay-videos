@@ -44,6 +44,18 @@ FUENTES = [
     },
 ]
 
+FUENTES += [
+    {"nombre": "Diario HOY", "home": "https://www.hoy.com.py/", "deportes": "https://www.hoy.com.py/deportes", "rss": []},
+    {"nombre": "La Tribuna", "home": "https://www.latribuna.com.py/", "deportes": None, "rss": []},
+    {"nombre": "Megacadena", "home": "https://megacadena.com.py/", "deportes": None, "rss": []},
+    {"nombre": "NPY", "home": "https://www.npy.com.py/", "deportes": None, "rss": []},
+    {"nombre": "5Días", "home": "https://www.5dias.com.py/", "deportes": None, "rss": []},
+    {"nombre": "InfoNegocios", "home": "https://infonegocios.com.py/", "deportes": None, "rss": []},
+    {"nombre": "Extra", "home": "https://www.extra.com.py/", "deportes": None, "rss": []},
+    {"nombre": "Crónica", "home": "https://www.cronica.com.py/", "deportes": None, "rss": []},
+    {"nombre": "Popular", "home": "https://www.popular.com.py/", "deportes": None, "rss": []},
+]
+
 TRENDS_RSS = "https://trends.google.com/trending/rss?geo=PY"
 
 PALABRAS_FUTBOL = [

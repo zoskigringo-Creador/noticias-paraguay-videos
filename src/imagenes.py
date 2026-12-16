@@ -6,7 +6,7 @@ import random
 import time
 
 import requests
-from PIL import Image, ImageDraw, ImageFilter, ImageOps
+from PIL import ImageChops,  Image, ImageDraw, ImageFilter, ImageOps
 
 import noticias
 from config import PEXELS_URL
@@ -19,31 +19,51 @@ def _tarjeta(ruta, i):
     c = COLORES[i % len(COLORES)]
     im = Image.new("RGB", (W, H), c)
     d = ImageDraw.Draw(im)
-    for k in range(0, H, 8):
+    for k in range(0, H, 1):
         f = k / H
         d.line([(0, k), (W, k)], fill=(int(c[0] * (1 - f * .6)), int(c[1] * (1 - f * .6)), int(c[2] * (1 - f * .6))))
-    im.save(ruta, quality=90)
+    ruido = Image.effect_noise((W, H), 9).convert("RGB")      # grano fino: evita las franjas del degradado
+    im = Image.blend(im, ImageChops.add(im, ruido, 1, -128), 0.5)
+    im.save(ruta, quality=94, subsampling=0)
     return ruta
 
 
-def componer_vertical(im):
-    """Foto cualquiera -> lienzo 1080x1920. Horizontal: foto entera al centro sobre fondo desenfocado de sí misma."""
+BLOQUE_H = 1300      # alto de la foto cuando es horizontal (el resto se rellena con su propio fondo desenfocado)
+
+
+def guardar_original(im, ruta):
+    """Guarda la foto original (sin recortar) para decidir el encuadre al final, con el foco que indique la visión."""
+    im = ImageOps.exif_transpose(im).convert("RGB")
+    im.thumbnail((2600, 2600), Image.LANCZOS)
+    im.save(ruta, quality=93)
+    return ruta
+
+
+def componer_vertical(im, fx=0.5):
+    """Foto -> lienzo 1080x1920. Vertical: recorte a pantalla completa. Horizontal: foto grande (recortada a la
+    zona del sujeto, `fx` = posición horizontal 0-1) sobre fondo desenfocado de la misma foto, con borde suave."""
     im = ImageOps.exif_transpose(im).convert("RGB")
     w, h = im.size
-    if h / w >= 1.45:                       # ya es vertical: recorte centrado
-        return ImageOps.fit(im, (W, H), Image.LANCZOS, centering=(0.5, 0.4))
-    fondo = ImageOps.fit(im, (W, H), Image.BILINEAR).filter(ImageFilter.GaussianBlur(28))
-    fondo = Image.eval(fondo, lambda v: int(v * 0.55))
-    esc = W / w
-    nh = int(h * esc)
-    if nh < H * 0.38:                       # muy panorámica: la agrandamos un poco
-        esc = (H * 0.38) / h
-        nh = int(H * 0.38)
-    fg = im.resize((max(W, int(w * esc)), nh), Image.LANCZOS)
-    if fg.width > W:
-        x0 = (fg.width - W) // 2
+    if h / w >= 1.45:
+        return ImageOps.fit(im, (W, H), Image.LANCZOS, centering=(fx, 0.4))
+    fondo = ImageOps.fit(im, (W, H), Image.BILINEAR).filter(ImageFilter.GaussianBlur(30))
+    fondo = Image.eval(fondo, lambda v: int(v * 0.5))
+    esc = BLOQUE_H / h
+    if w * esc < W:                           # foto casi vertical: ajustar al ancho
+        esc = W / w
+    nw, nh = int(round(w * esc)), int(round(h * esc))
+    fg = im.resize((nw, nh), Image.LANCZOS)
+    if nw > W:
+        x0 = int(max(0, min(nw - W, fx * nw - W / 2)))
         fg = fg.crop((x0, 0, x0 + W, nh))
-    fondo.paste(fg, (0, (H - nh) // 2))
+    y0 = (H - nh) // 2
+    borde = 46                                 # transición suave arriba y abajo
+    mascara = Image.new("L", (fg.width, nh), 255)
+    for k in range(borde):
+        v = int(255 * (k + 1) / borde)
+        ImageDraw.Draw(mascara).line([(0, k), (fg.width, k)], fill=v)
+        ImageDraw.Draw(mascara).line([(0, nh - 1 - k), (fg.width, nh - 1 - k)], fill=v)
+    fondo.paste(fg, (0, y0), mascara)
     return fondo
 
 
@@ -98,8 +118,7 @@ def de_la_nota(url_nota, carpeta, maximo=8, inicio=0):
                 continue
             vistos.add(h)
             p = os.path.join(carpeta, f"nota{inicio + len(rutas)}.jpg")
-            componer_vertical(im).save(p, quality=90)
-            rutas.append(p)
+            rutas.append(guardar_original(im, p))
         except Exception as e:
             print("   ! imagen de la nota:", type(e).__name__, e)
     return rutas
@@ -147,8 +166,7 @@ def stock(consultas, carpeta, cantidad, inicio=0):
                     print(f"   ! stock HTTP {r.status_code} {r.headers.get('content-type', '')} {r.text[:80]!r}")
                     continue
                 p = os.path.join(carpeta, f"stock{inicio + len(rutas)}.jpg")
-                componer_vertical(Image.open(io.BytesIO(r.content))).save(p, quality=90)
-                rutas.append(p)
+                rutas.append(guardar_original(Image.open(io.BytesIO(r.content)), p))
                 break
             except Exception as e:
                 print("   ! descarga imagen:", type(e).__name__, e)
@@ -157,7 +175,7 @@ def stock(consultas, carpeta, cantidad, inicio=0):
 
 def _miniatura(ruta):
     im = Image.open(ruta).convert("RGB")
-    im.thumbnail((360, 640))
+    im.thumbnail((640, 640))
     b = io.BytesIO()
     im.save(b, "JPEG", quality=72)
     return b.getvalue()
@@ -194,8 +212,7 @@ def commons(consultas, carpeta, cantidad, inicio=0):
                 if im is None:
                     continue
                 p = os.path.join(carpeta, f"wiki{inicio + len(rutas)}.jpg")
-                componer_vertical(im).save(p, quality=90)
-                rutas.append(p)
+                rutas.append(guardar_original(im, p))
                 if len(rutas) >= cantidad:
                     break
             except Exception as e:
@@ -253,7 +270,15 @@ def buscar(url_nota, g, carpeta, cantidad, ia, relacionadas=()):
     if not validas:
         validas = [_tarjeta(os.path.join(carpeta, f"tarjeta{i}.jpg"), i) for i in range(2)]
     resumen = ", ".join(f"{k} {v}" for k, v in fuentes.items() if v)
-    return validas[:cantidad], resumen or "sin fotos (tarjetas de color)"
+    finales = []
+    for i, ruta in enumerate(validas[:cantidad]):
+        if os.path.basename(ruta).startswith("tarjeta"):
+            finales.append(ruta)
+            continue
+        destino = os.path.join(carpeta, f"final{i}.jpg")
+        componer_vertical(Image.open(ruta), ia.FOCOS.get(ruta, 0.5)).save(destino, quality=94, subsampling=0)
+        finales.append(destino)
+    return finales, resumen or "sin fotos (tarjetas de color)"
 
 
 def _curar_estricto(titulo, guion, rutas, ia):
