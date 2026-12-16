@@ -3,6 +3,7 @@ import hashlib
 import io
 import os
 import random
+import time
 
 import requests
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
@@ -140,13 +141,17 @@ def stock(consultas, carpeta, cantidad, inicio=0):
                 continue
             usados.add(idf)
             try:
-                data = requests.get(url, timeout=40).content
+                time.sleep(0.4)
+                r = requests.get(url, timeout=40, headers=noticias.UA)
+                if r.status_code != 200 or "image" not in r.headers.get("content-type", ""):
+                    print(f"   ! stock HTTP {r.status_code} {r.headers.get('content-type', '')} {r.text[:80]!r}")
+                    continue
                 p = os.path.join(carpeta, f"stock{inicio + len(rutas)}.jpg")
-                componer_vertical(Image.open(io.BytesIO(data))).save(p, quality=90)
+                componer_vertical(Image.open(io.BytesIO(r.content))).save(p, quality=90)
                 rutas.append(p)
                 break
             except Exception as e:
-                print("   ! descarga imagen:", e)
+                print("   ! descarga imagen:", type(e).__name__, e)
     return rutas
 
 

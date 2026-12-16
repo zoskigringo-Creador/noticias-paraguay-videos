@@ -12,6 +12,7 @@ from config import GEMINI_MODEL, MIN_FUTBOL_PROPORCION
 
 _MODELOS = []   # modelos a probar, en orden
 _MALOS = set()
+_TEMP = set()      # modelos saturados (503/429) que se descansan un rato
 
 
 def _descubrir_modelos(key):
@@ -43,8 +44,15 @@ def _gemini(prompt, json_mode=True, reintentos=4):
     if json_mode:
         body["generationConfig"]["responseMimeType"] = "application/json"
     descubierto = False
+    vueltas = 0
     while True:
-        modelos = [m for m in _MODELOS if m not in _MALOS]
+        modelos = [m for m in _MODELOS if m not in _MALOS and m not in _TEMP]
+        if not modelos and _TEMP and vueltas < 3:
+            vueltas += 1
+            print("   ! todos los modelos saturados, espero 30s y reintento")
+            time.sleep(30)
+            _TEMP.clear()
+            continue
         if not modelos:
             if descubierto:
                 raise RuntimeError("Gemini: ningún modelo disponible para esta clave")
@@ -68,8 +76,12 @@ def _gemini(prompt, json_mode=True, reintentos=4):
                 _MALOS.add(modelo)
                 break
             if r.status_code in (429, 500, 503):
-                espera = 15 * (i + 1)
-                print(f"   ! Gemini {modelo} {r.status_code}, espero {espera}s: {r.text[:120]}")
+                if i >= 1 and len([m for m in _MODELOS if m not in _MALOS]) > 1:
+                    print(f"   ! Gemini {modelo} saturado ({r.status_code}), pruebo otro modelo")
+                    _TEMP.add(modelo)
+                    break
+                espera = 10 * (i + 1)
+                print(f"   ! Gemini {modelo} {r.status_code}, espero {espera}s: {r.text[:100]}")
                 time.sleep(espera)
                 continue
             print("   ! Gemini error", r.status_code, r.text[:300])
