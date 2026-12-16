@@ -174,6 +174,22 @@ def _edge_completo(texto, futbol, mp3):
     return palabras, dur
 
 
+def _sincronizar(texto, mp3, dur):
+    """Tiempos reales por palabra (reconocimiento + alineación con el guion); si falla, estimación por largo."""
+    try:
+        import alineacion
+        rec = alineacion.reconocer(mp3)
+        if rec:
+            al = alineacion.alinear(texto, rec, dur)
+            if al:
+                print(f"   subtítulos sincronizados con la voz ({len(rec)} palabras reconocidas)")
+                return al
+    except Exception as e:
+        print("   ! sincronización:", type(e).__name__, e)
+    print("   subtítulos con tiempos estimados")
+    return _estimar(texto, dur)
+
+
 # ---------------------------------------------------------------- entrada principal
 def sintetizar(texto, futbol, mp3):
     """Genera el audio en `mp3`. Devuelve (palabras con tiempos, duración)."""
@@ -184,7 +200,7 @@ def sintetizar(texto, futbol, mp3):
             if _gemini_tts(texto, voz_g, futbol, wav):
                 dur = _recortar_y_ajustar(wav, mp3)
                 print(f"   voz Gemini ({voz_g}) {dur:.1f}s")
-                return _estimar(texto, dur), dur
+                return _sincronizar(texto, mp3, dur), dur
         except Exception as e:
             print("   ! falló la voz Gemini, uso la de respaldo:", e)
         finally:

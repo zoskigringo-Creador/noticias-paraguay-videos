@@ -241,8 +241,26 @@ También devolvé:
 Respondé SOLO JSON con las claves: titulo, guion, entidades, imagenes, hashtags, descripcion, datos, frases, seccion."""
     d = _gemini(prompt)
     d["guion"] = _sin_medios(re.sub(r"\s+", " ", d["guion"]).strip())
+    d = _corregir(d)
     d["titulo"] = _sin_medios(d.get("titulo", noticia["titulo"]), False)[:70]
     d["descripcion"] = _sin_medios(d.get("descripcion", ""), False)
+    return d
+
+
+def _corregir(d):
+    """Segunda pasada de corrección: ortografía, tildes y puntuación (se mantiene el voseo paraguayo y las cifras)."""
+    try:
+        r = _gemini(f"""Sos corrector de estilo en español rioplatense/paraguayo. Corregí SOLO ortografía, tildes (incluí mayúsculas), puntuación y
+concordancia en estos textos. NO cambies el sentido, las cifras, los nombres propios ni el voseo (mirá, sabés, tenés). No agregues ni quites ideas.
+Devolvé SOLO JSON con las mismas claves: {{"titulo": "...", "guion": "...", "frases": [...], "datos": [{{"valor": "...", "etiqueta": "..."}}]}}
+
+{json.dumps({k: d.get(k) for k in ("titulo", "guion", "frases", "datos")}, ensure_ascii=False)}""")
+        if isinstance(r, dict) and len(str(r.get("guion", ""))) > 0.8 * len(d["guion"]):
+            for k in ("titulo", "guion", "frases", "datos"):
+                if r.get(k):
+                    d[k] = r[k]
+    except Exception as e:
+        print("   ! corrección ortográfica:", type(e).__name__, e)
     return d
 
 

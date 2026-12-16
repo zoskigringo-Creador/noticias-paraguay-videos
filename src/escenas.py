@@ -6,7 +6,7 @@ import subprocess
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-W, H, FPS = 940, 1920, 30
+W, H, FPS = 1080, 1920, 30
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FUENTE = os.path.join(RAIZ, "assets", "fonts", "Poppins-Bold.ttf")
 AMARILLO = (255, 212, 0)
@@ -51,8 +51,8 @@ def fondo(ruta_foto=None, color=(30, 12, 14)):
         esc = max(W / w, H / h)
         im = im.resize((int(w * esc) + 1, int(h * esc) + 1), Image.BILINEAR)
         x, y = (im.width - W) // 2, (im.height - H) // 2
-        im = im.crop((x, y, x + W, y + H)).filter(ImageFilter.GaussianBlur(22))
-        return Image.eval(im, lambda v: int(v * 0.38))
+        im = im.crop((x, y, x + W, y + H))
+        return Image.eval(im, lambda v: int(v * 0.62))      # la foto sigue a la vista, solo apenas más oscura
     bg = Image.new("RGB", (W, H), NEGRO)
     d = ImageDraw.Draw(bg)
     for k in range(H):
@@ -62,16 +62,20 @@ def fondo(ruta_foto=None, color=(30, 12, 14)):
 
 
 def _etiquetas(img, seccion, t):
-    """HOY (arriba a la izquierda) y la sección en una pestaña amarilla."""
-    d = ImageDraw.Draw(img)
-    a = _suave(t / 0.4)
-    x = int(-300 + 340 * a)
-    d.text((x, 205), "HOY", font=_f(64), fill=BLANCO)
-    if seccion:
-        ft = _f(30)
-        tw = d.textlength(seccion.upper(), font=ft)
-        d.rectangle((x, 285, x + tw + 36, 332), fill=AMARILLO)
-        d.text((x + 18, 288), seccion.upper(), font=ft, fill=NEGRO)
+    return    # sin marca "HOY" ni etiquetas: el canal usa solo su marca de agua
+
+
+def _panel(img, caja, t, alfa=0.78, radio=34):
+    """Tarjeta redondeada translúcida donde van los datos; entra con un pequeño deslizamiento."""
+    x0, y0, x1, y1 = caja
+    a = _suave(t / 0.45)
+    desp = int(40 * (1 - a))
+    capa = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(capa)
+    d.rounded_rectangle((x0, y0 + desp, x1, y1 + desp), radio, fill=(12, 12, 14, int(255 * alfa * a)))
+    d.rounded_rectangle((x0, y0 + desp, x0 + 12, y1 + desp), 6, fill=AMARILLO + (int(255 * a),))
+    img.paste(capa, (0, 0), capa)
+    return desp
 
 
 def _parse_valor(valor):
@@ -104,76 +108,77 @@ def _codificar(generador, dur, salida):
 
 
 def escena_dato(valor, etiqueta, seccion, salida, dur=3.2, ruta_foto=None):
+    """Cifra clave en una tarjeta compacta y centrada sobre la foto (no tapa la pantalla)."""
     bg = fondo(ruta_foto)
     parsed = _parse_valor(valor)
     medidor = ImageDraw.Draw(bg)
-    fuente_num = _ajustar(medidor, valor, 960, 250)
-    fuente_et = _ajustar(medidor, etiqueta.upper(), 960, 50, 34)
+    ANCHO = 780
+    fuente_num = _ajustar(medidor, valor, ANCHO, 170, 70)
+    fuente_et = _ajustar(medidor, etiqueta.upper(), ANCHO, 42, 30)
+    lineas = _partir(etiqueta.upper(), medidor, fuente_et, ANCHO)[:3]
+    alto = 70 + fuente_num.size + 40 + len(lineas) * (fuente_et.size + 10) + 40
+    y0 = 760 - alto // 2
+    caja = (90, y0, 990, y0 + alto)
 
     def frame(t, u):
         img = bg.copy()
-        _etiquetas(img, seccion, t)
-        d = ImageDraw.Draw(img)
-        a = _suave(t / 1.1)
+        desp = _panel(img, caja, t, 0.80)
+        a = _suave((t - 0.15) / 1.0)
         if parsed:
             pre, n, suf, miles = parsed
             txt = f"{pre}{_fmt(int(n * a), miles)}{suf}"
         else:
             txt = valor
-        pop = 1 + 0.06 * max(0, 1 - abs(t - 1.1) * 5)     # pequeño rebote al llegar
-        f = fuente_num if pop == 1 else ImageFont.truetype(FUENTE, int(fuente_num.size * pop))
-        x = 60
-        y = 800 - int(30 * (1 - _suave(t / 0.5)))
-        alpha = _suave(t / 0.35)
+        al = _suave((t - 0.1) / 0.35)
         capa = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         dc = ImageDraw.Draw(capa)
-        dc.text((x + 6, y + 8), txt, font=f, fill=(0, 0, 0, int(150 * alpha)))
-        dc.text((x, y), txt, font=f, fill=AMARILLO + (int(255 * alpha),))
-        ya = y + f.size + 20
-        dc.rectangle((x, ya - 4, x + int(220 * _suave((t - 0.3) / 0.5)), ya), fill=BLANCO + (int(255 * alpha),))
-        lineas = _partir(etiqueta.upper(), d, fuente_et, 960)
-        for k, ln in enumerate(lineas[:3]):
+        x = 150
+        y = y0 + 40 + desp
+        dc.text((x, y), txt, font=fuente_num, fill=AMARILLO + (int(255 * al),))
+        ya = y + fuente_num.size + 28
+        dc.rectangle((x, ya, x + int(200 * _suave((t - 0.3) / 0.5)), ya + 5), fill=BLANCO + (int(255 * al),))
+        for k, ln in enumerate(lineas):
             aa = _suave((t - 0.45 - 0.12 * k) / 0.4)
-            dc.text((x, ya + 24 + k * (fuente_et.size + 8) + int(24 * (1 - aa))), ln, font=fuente_et, fill=BLANCO + (int(255 * aa),))
+            dc.text((x, ya + 22 + k * (fuente_et.size + 10) + int(18 * (1 - aa))), ln, font=fuente_et, fill=BLANCO + (int(255 * aa),))
         img.paste(capa, (0, 0), capa)
         return img
     return _codificar(frame, dur, salida)
 
 
 def escena_frase(frases, seccion, salida, dur=3.4, ruta_foto=None):
-    """Titulares que se arman línea por línea; la última queda resaltada en una pestaña amarilla."""
+    """Titulares en una tarjeta centrada que se arman línea por línea; la última queda resaltada."""
     bg = fondo(ruta_foto)
     medidor = ImageDraw.Draw(bg)
-    fuente = _f(72)
+    fuente = _f(58)
+    PASO = 78
     bloques = []
     for k, fr in enumerate(frases[:3]):
-        lineas = _partir(fr.upper(), medidor, fuente, 880)[:3]
-        bloques.append((lineas, k == len(frases[:3]) - 1))
+        bloques.append((_partir(fr.upper(), medidor, fuente, 780)[:2], k == len(frases[:3]) - 1))
+    n_lin = sum(len(b[0]) for b in bloques)
+    alto = 80 + n_lin * PASO
+    y0 = 760 - alto // 2
+    caja = (90, y0, 990, y0 + alto)
 
     def frame(t, u):
         img = bg.copy()
-        _etiquetas(img, seccion, t)
+        desp = _panel(img, caja, t, 0.80)
         capa = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         dc = ImageDraw.Draw(capa)
-        n_lin = sum(len(b[0]) for b in bloques)
-        y = 880 - (n_lin * 94) // 2
+        y = y0 + 40 + desp
         paso = 0
         for lineas, resaltada in bloques:
             for ln in lineas:
-                a = _suave((t - 0.25 - 0.45 * paso) / 0.35)
+                a = _suave((t - 0.3 - 0.4 * paso) / 0.35)
                 paso += 1
-                if a <= 0:
-                    y += 94
-                    continue
-                yy = y + int(34 * (1 - a))
-                tw = dc.textlength(ln, font=fuente)
-                if resaltada:
-                    dc.rectangle((50, yy + 4, 50 + tw + 40, yy + 90), fill=AMARILLO + (int(255 * a),))
-                    dc.text((70, yy), ln, font=fuente, fill=NEGRO + (int(255 * a),))
-                else:
-                    dc.text((76, yy + 5), ln, font=fuente, fill=(0, 0, 0, int(140 * a)))
-                    dc.text((70, yy), ln, font=fuente, fill=BLANCO + (int(255 * a),))
-                y += 94
+                if a > 0:
+                    yy = y + int(26 * (1 - a))
+                    tw = dc.textlength(ln, font=fuente)
+                    if resaltada:
+                        dc.rectangle((142, yy + 4, 142 + tw + 28, yy + PASO - 6), fill=AMARILLO + (int(255 * a),))
+                        dc.text((156, yy), ln, font=fuente, fill=NEGRO + (int(255 * a),))
+                    else:
+                        dc.text((156, yy), ln, font=fuente, fill=BLANCO + (int(255 * a),))
+                y += PASO
         img.paste(capa, (0, 0), capa)
         return img
     return _codificar(frame, dur, salida)

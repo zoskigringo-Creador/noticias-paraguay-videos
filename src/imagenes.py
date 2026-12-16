@@ -1,4 +1,4 @@
-"""Fotos de la propia nota (prioridad) + stock (Pixabay) de relleno + tarjetas de respaldo."""
+"""Solo fotos de la propia nota y de otros diarios sobre el mismo hecho (nunca stock ni imágenes externas)."""
 import hashlib
 import io
 import os
@@ -44,7 +44,7 @@ def componer_vertical(im, fx=0.5):
     zona del sujeto, `fx` = posición horizontal 0-1) sobre fondo desenfocado de la misma foto, con borde suave."""
     im = ImageOps.exif_transpose(im).convert("RGB")
     w, h = im.size
-    if h / w >= 1.45:
+    if h / w >= 1.62:
         return ImageOps.fit(im, (W, H), Image.LANCZOS, centering=(fx, 0.4))
     fondo = ImageOps.fit(im, (W, H), Image.BILINEAR).filter(ImageFilter.GaussianBlur(30))
     fondo = Image.eval(fondo, lambda v: int(v * 0.5))
@@ -262,7 +262,7 @@ def _ordenar_por_calidad(rutas):
 
 def buscar(url_nota, g, carpeta, cantidad, ia, relacionadas=()):
     """Fotos que de verdad ilustran la noticia: 1) las de la nota, 2) las de otros diarios sobre el mismo hecho,
-    3) Wikimedia por entidades, 4) stock específico. Cada tanda pasa por el revisor de visión.
+    Cada tanda pasa por el revisor de visión. Sin fotos de stock ni de Wikimedia: si faltan fotos, se usan escenas animadas.
     Devuelve (fotos válidas, resumen de dónde salieron)."""
     titulo, guion = g["titulo"], g["guion"]
     fuentes = {}
@@ -271,29 +271,12 @@ def buscar(url_nota, g, carpeta, cantidad, ia, relacionadas=()):
     print(f"   fotos de la nota válidas: {len(validas)}")
     if True:   # siempre se miran las notas de otros diarios sobre el mismo hecho: se queda la mejor foto de todas
         extra = []
+        print(f"   notas relacionadas de otros diarios: {len(relacionadas)}")
         for k, u in enumerate(relacionadas):
             extra += de_la_nota(u, carpeta, maximo=3, inicio=100 + k * 10)
         extra = _curar(titulo, guion, extra, ia)
         fuentes["relacionadas"] = len(extra)
         print(f"   fotos de notas relacionadas válidas: {len(extra)}")
-        validas += extra
-    if len(validas) < 5 and g.get("entidades"):
-        extra = _curar(titulo, guion, commons(g["entidades"], carpeta, 8, inicio=200), ia)
-        fuentes["wikimedia"] = len(extra)
-        print(f"   fotos de Wikimedia válidas: {len(extra)}")
-        validas += extra
-    if len(validas) < 4:
-        extra = _curar_estricto(titulo, guion, stock(g.get("imagenes", []), carpeta, 8, inicio=300), ia)
-        fuentes["stock"] = len(extra)
-        print(f"   fotos de stock válidas: {len(extra)}")
-        validas += extra
-    if len(validas) < 2:
-        print("   pocas fotos buenas, segundo intento con escenas del hecho")
-        simples = [" ".join(e.split()[:2]) for e in (g.get("entidades") or [])]
-        extra = _curar(titulo, guion, commons(simples, carpeta, 6, inicio=400), ia) if simples else []
-        extra += _curar_estricto(titulo, guion, stock(ia.consultas_stock(titulo, guion), carpeta, 8, inicio=500), ia)
-        fuentes["segundo intento"] = len(extra)
-        print(f"   fotos del segundo intento válidas: {len(extra)}")
         validas += extra
     validas = _ordenar_por_calidad(validas)
     if not validas:

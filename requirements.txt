@@ -3,3 +3,4 @@ beautifulsoup4
 feedparser
 edge-tts>=7.0
 Pillow
+faster-whisper
