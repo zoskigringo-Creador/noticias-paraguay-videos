@@ -86,12 +86,12 @@ def elegir_con_fotos(candidatas, todas, cantidad):
 
 def tanda_actual():
     h = datetime.now(ZoneInfo("America/Asuncion")).hour
-    return "manana" if h < 12 else ("tarde" if h < 18 else "noche")
+    return "manana" if h < 10 else ("mediodia" if h < 15 else ("tarde" if h < 19 else "noche"))
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--tanda", default=None, choices=["manana", "tarde", "noche"])
+    ap.add_argument("--tanda", default=None, choices=["manana", "mediodia", "tarde", "noche"])
     ap.add_argument("--cantidad", type=int, default=config.CANTIDAD_POR_TANDA)
     ap.add_argument("--sin-telegram", action="store_true")
     a = ap.parse_args()

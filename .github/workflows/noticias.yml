@@ -2,9 +2,10 @@ name: Videos de noticias
 
 on:
   schedule:
-    # Hora de Paraguay = UTC-3  ->  07:00, 14:00 y 20:00
-    - cron: "0 10 * * *"
-    - cron: "0 17 * * *"
+    # Hora de Paraguay = UTC-3  ->  08:00, 11:00, 17:00 y 20:00
+    - cron: "0 11 * * *"
+    - cron: "0 14 * * *"
+    - cron: "0 20 * * *"
     - cron: "0 23 * * *"
   workflow_dispatch:
     inputs:
@@ -12,7 +13,7 @@ on:
         description: "Cuántos videos generar"
         default: "3"
       tanda:
-        description: "manana / tarde / noche (vacío = automático)"
+        description: "manana / mediodia / tarde / noche (vacío = automático)"
         default: ""
 
 permissions:
@@ -48,7 +49,7 @@ jobs:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          CANTIDAD: ${{ github.event.inputs.cantidad || '5' }}
+          CANTIDAD: ${{ github.event.inputs.cantidad || '4' }}
           TANDA: ${{ github.event.inputs.tanda }}
         run: |
           ARGS="--cantidad $CANTIDAD"
