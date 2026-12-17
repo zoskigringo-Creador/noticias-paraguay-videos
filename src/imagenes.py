@@ -29,7 +29,7 @@ def _tarjeta(ruta, i):
     return ruta
 
 
-MIN_LADO_MAYOR, MIN_LADO_MENOR = 800, 480   # antes 1000 x 560: con 800 px entran más fotos reales (se acercan menos)
+MIN_LADO_MAYOR, MIN_LADO_MENOR = 1000, 560   # nada de fotos chicas: agrandadas se ven borrosas
 RECHAZOS = {}        # por qué se descartaron imágenes (diagnóstico en el log)
 BLOQUE_H = 1300      # alto de la foto cuando es horizontal (el resto se rellena con su propio fondo desenfocado)
 
@@ -51,23 +51,23 @@ def componer_vertical(im, fx=0.5):
         return ImageOps.fit(im, (W, H), Image.LANCZOS, centering=(fx, 0.4))
     fondo = ImageOps.fit(im, (W, H), Image.BILINEAR).filter(ImageFilter.GaussianBlur(30))
     fondo = Image.eval(fondo, lambda v: int(v * 0.5))
-    esc = min(BLOQUE_H / h, 1.6)               # nunca agrandar más de 1,6x: más que eso se ve borroso
-    if w * esc < W:                           # foto casi vertical: ajustar al ancho
-        esc = W / w
-    nw, nh = int(round(w * esc)), int(round(h * esc))
+    esc, nw, nh = _escala_completa(w, h)       # la foto ENTERA (sin recortar a los costados), a todo el ancho
     fg = im.resize((nw, nh), Image.LANCZOS)
-    if nw > W:
-        x0 = int(max(0, min(nw - W, fx * nw - W / 2)))
-        fg = fg.crop((x0, 0, x0 + W, nh))
-    y0 = (H - nh) // 2
-    borde = 46                                 # transición suave arriba y abajo
-    mascara = Image.new("L", (fg.width, nh), 255)
+    x0, y0 = (W - nw) // 2, (H - nh) // 2
+    borde = min(46, nh // 8)                   # transición suave arriba y abajo
+    mascara = Image.new("L", (nw, nh), 255)
     for k in range(borde):
         v = int(255 * (k + 1) / borde)
-        ImageDraw.Draw(mascara).line([(0, k), (fg.width, k)], fill=v)
-        ImageDraw.Draw(mascara).line([(0, nh - 1 - k), (fg.width, nh - 1 - k)], fill=v)
-    fondo.paste(fg, (0, y0), mascara)
+        ImageDraw.Draw(mascara).line([(0, k), (nw, k)], fill=v)
+        ImageDraw.Draw(mascara).line([(0, nh - 1 - k), (nw, nh - 1 - k)], fill=v)
+    fondo.paste(fg, (x0, y0), mascara)
     return fondo
+
+
+def _escala_completa(w, h):
+    """Escala para mostrar la foto completa: ancho de pantalla (máx. 1,5x de agrandado) sin pasar de 1500 px de alto."""
+    esc = min(W / w, 1500 / h, 1.5)
+    return esc, int(round(w * esc)), int(round(h * esc))
 
 
 def puntos_camara(tam, fx, rois):
@@ -78,26 +78,34 @@ def puntos_camara(tam, fx, rois):
         ox, oy = (w * s - W) * fx, (h * s - H) * 0.4
         mapa = lambda u, v: (u * w * s - ox, v * h * s - oy)
         esc_w, esc_h = w * s, h * s
-    else:                                              # bloque sobre fondo desenfocado
-        esc = min(BLOQUE_H / h, 1.6)
-        if w * esc < W:
-            esc = W / w
-        nw, nh = int(round(w * esc)), int(round(h * esc))
-        x0 = int(max(0, min(nw - W, fx * nw - W / 2))) if nw > W else 0
-        y0 = (H - nh) // 2
-        mapa = lambda u, v: (u * nw - x0, y0 + v * nh)
+    else:                                              # foto completa sobre fondo desenfocado
+        esc, nw, nh = _escala_completa(w, h)
+        x0, y0 = (W - nw) // 2, (H - nh) // 2
+        mapa = lambda u, v: (x0 + u * nw, y0 + v * nh)
         esc_w, esc_h = nw, nh
     res = []
     for (a, b, c, d) in rois:
         cx, cy = mapa((a + c) / 2, (b + d) / 2)
         rw, rh = (c - a) * esc_w, (d - b) * esc_h
-        z = max(1.10, min(1.26, 0.92 * min(W / max(rw, 1), H / max(rh, 1))))
+        z = 1.10
         if 0 <= cx <= W and 0 <= cy <= H:
             res.append([round(cx, 1), round(cy, 1), round(z, 3)])
     if not res:                                        # sin detalles detectados: un empuje suave hacia el foco
         cx, cy = mapa(fx, 0.42)
-        res.append([round(min(max(cx, 0), W), 1), round(cy, 1), 1.16])
+        res.append([round(min(max(cx, 0), W), 1), round(cy, 1), 1.1])
     return res
+
+
+def zoom_permitido(tam):
+    """Cuánto se puede acercar la foto sin que se note la baja resolución. 1.0 = quieta (se ve completa y nítida)."""
+    w, h = tam
+    if h / w >= 1.62:
+        esc = max(W / w, H / h)
+    else:
+        esc = _escala_completa(w, h)[0]
+    if max(w, h) < 1400 or esc > 1.0:                  # chica o agrandada: sin movimiento
+        return 1.0
+    return round(min(1.10, 1.0 / esc), 3)
 
 
 def _hash(im):
@@ -263,8 +271,10 @@ def _curar(titulo, guion, rutas, ia):
     if not rutas:
         return []
     ok = ia.curar_imagenes(titulo, guion, [(r, _miniatura(r)) for r in rutas])
-    if ok is None:
-        return rutas
+    if ok is None:                         # la visión no respondió: solo pasan las fotos grandes (nada de arriesgar borrosas)
+        grandes = [r for r in rutas if _area(r) >= 1280 * 720]
+        print(f"   ! visión sin respuesta: me quedo solo con {len(grandes)} fotos grandes de {len(rutas)}")
+        return grandes[:3]
     if len(ok) < len(rutas):
         print(f"   visión: {len(ok)} de {len(rutas)} fotos sirven")
     return [rutas[i] for i in ok]
@@ -333,7 +343,7 @@ def buscar(url_nota, g, carpeta, cantidad, ia, relacionadas=()):
         fx = ia.FOCOS.get(ruta, 0.5)
         objetivos = puntos_camara(im0.size, fx, ia.ROIS.get(ruta, []))
         with open(os.path.splitext(destino)[0] + ".cam.json", "w") as fh:
-            json.dump(objetivos, fh)
+            json.dump({"zmax": zoom_permitido(im0.size), "obj": objetivos}, fh)
     finales = _intercalar_planos(finales)[:cantidad]
     return finales, resumen or "sin fotos (tarjetas de color)"
 

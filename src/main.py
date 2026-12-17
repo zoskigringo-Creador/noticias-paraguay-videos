@@ -36,10 +36,11 @@ def guardar_hist(h):
     json.dump(h[-400:], open(HIST, "w"), indent=0, ensure_ascii=False)
 
 
-def relacionadas_de(n, todas):
+def relacionadas_de(n, todas, ia_tambien=True):
     """Mismo hecho en otros diarios: coincidencia de títulos + Gemini sobre las notas de hoy + Google Noticias."""
     urls = list(noticias.relacionadas(n, todas))
-    for fn, nombre in ((lambda: ia.misma_noticia(n, todas), "Gemini"),
+    usar_ia = ia_tambien
+    for fn, nombre in ((lambda: ia.misma_noticia(n, todas) if usar_ia else [], "Gemini"),
                        (lambda: noticias.google_noticias(n["titulo"], n["url"]), "Google Noticias")):
         try:
             for u in fn():
@@ -59,7 +60,7 @@ def elegir_con_fotos(candidatas, todas, cantidad):
 
     def medir(k_n):
         k, n = k_n
-        n["_rel"] = relacionadas_de(n, todas)
+        n["_rel"] = relacionadas_de(n, todas, ia_tambien=False)     # sin gastar cuota de Gemini en las 9 candidatas
         propias = imagenes.contar_fotos(n["url"], os.path.join(base, f"{k}"))
         otras = sum(min(2, imagenes.contar_fotos(u, os.path.join(base, f"{k}_{j}"))) for j, u in enumerate(n["_rel"][:3]))
         n["n_fotos"] = propias + otras
@@ -141,7 +142,7 @@ def main():
             g = ia.guion(n, ctx, tanda, n["futbol"])
             palabras, dur = voz.sintetizar(g["guion"], n["futbol"], os.path.join(tmp, "voz.mp3"))
             fotos, resumen_fotos = imagenes.buscar(n["url"], g, os.path.join(tmp, "img"), 9, ia,
-                                                   n.get("_rel") or relacionadas_de(n, todas))
+                                                   relacionadas_de(n, todas))
             try:
                 clip = clips.buscar(n["url"], g["titulo"], g["guion"], os.path.join(tmp, "clip"), ia, imagenes)
             except Exception as e:
@@ -180,10 +181,11 @@ def main():
                     print("   ! portada:", e)
             print(f"   video listo: {out} ({render.duracion(out):.1f}s)")
             json.dump(g, open(os.path.join(salida, f"{tanda}_{i:02d}.json"), "w"), ensure_ascii=False, indent=1)
+            hist.append(n["url"])          # se anota ya: si Telegram falla después, esta noticia NO se repite
+            guardar_hist(hist)
             if not a.sin_telegram:
                 telegram.enviar_video(out, g["titulo"], g.get("descripcion", ""), g.get("hashtags", []), n["url"], n.get("motivo", ""), ruta_portada,
                                       g.get("texto_tiktok", ""), g.get("texto_instagram", ""))
-            hist.append(n["url"])
             ok += 1
         except Exception:
             print("   ! ERROR en este video, sigo con el siguiente:")

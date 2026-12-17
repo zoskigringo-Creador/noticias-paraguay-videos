@@ -1,5 +1,7 @@
 """Gemini (gratis): elige las noticias y escribe los guiones."""
 import json
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import os
 import random
 import re
@@ -218,9 +220,9 @@ Respondé SOLO JSON: {{"indices": [..]}}""")
 def guion(noticia, contexto, tanda, es_futbol):
     saludo = "Nunca saludes: nada de 'buen día', 'buenas tardes', 'buenas noches' ni 'hola'. Arrancá directo con el gancho"
     if noticia.get("n_fotos", 9) <= 1:     # una sola foto: video corto, que no se haga pesado
-        largo = "unos 28-32 segundos (entre 75 y 90 palabras); es una noticia con poco material, andá al grano"
+        largo = "unos 26-30 segundos (entre 70 y 80 palabras); es una noticia con poco material, andá al grano"
     else:
-        largo = "unos 50-55 segundos (entre 130 y 150 palabras)"
+        largo = "unos 36-40 segundos (entre 100 y 115 palabras); en video corto gana el que no sobra ni una frase"
     prompt = f"""Sos guionista estrella de videos verticales de noticias para el público de Paraguay (TikTok, Reels, Shorts). {saludo}.
 Escribí el guion de UN video de {largo} sobre esta noticia. Se lo va a leer una voz en off, así que tiene que sonar a una persona CONTANDO ALGO A UN AMIGO, no a un locutor leyendo un diario.
 
@@ -229,11 +231,13 @@ TEXTO DE REFERENCIA (usalo solo para entender los hechos):
 {contexto or '(sin texto; basate solo en el titular y no inventes datos)'}
 
 ESTRUCTURA (obligatoria):
-1. GANCHO (máx. 12 palabras): una pregunta, un dato que sorprende o algo que toca el bolsillo/la vida diaria. Nada de "Hola", "Atención" ni "Última hora".
+1. GANCHO (máx. 10 palabras, lo que se dice en los primeros 3 segundos): arrancá por el dato o la escena MÁS fuerte de la noticia, concreto y verdadero (una cifra, un nombre, una consecuencia), o una pregunta que toca el bolsillo/la vida diaria. Cumplí en el desarrollo lo que prometés acá. Nada de "Hola", "Atención" ni "Última hora".
 2. QUÉ PASÓ: lo central en 2-3 frases cortas, con el dato más fuerte.
 3. POR QUÉ TE IMPORTA: qué cambia para la gente, para el hincha, para el bolsillo. Esto es lo que engancha.
 4. UN DETALLE que casi nadie nota o un giro (solo si sale del texto).
-5. CIERRE: una pregunta directa para que comenten ("¿Y vos qué pensás?", "¿Te afecta?", "¿Quién gana el clásico?") + pedido corto de que NOS SIGAN ("seguinos para no perderte nada"). Es TikTok/Instagram: NUNCA digas "unite", "sumate" ni "canal"; decí siempre "seguinos".
+5. CIERRE (hacelo "en bucle"): la última frase tiene que poder pegarse con el gancho y hacer que se vuelva a ver (retomá una palabra o idea del gancho). Una pregunta directa para que comenten ("¿Y vos qué pensás?", "¿Te afecta?", "¿Quién gana el clásico?") + pedido corto de que NOS SIGAN ("seguinos para no perderte nada"). Es TikTok/Instagram: NUNCA digas "unite", "sumate" ni "canal"; decí siempre "seguinos".
+
+FECHAS: hoy es {datetime.now(ZoneInfo("America/Asuncion")).strftime("%d/%m/%Y")}. No cites fechas absolutas del pasado ("el 8 de diciembre"): decí "hace una semana", "el lunes", "ayer", "hoy". Que todo suene a lo que pasa AHORA.
 
 ESTILO:
 - Español paraguayo natural y cercano; voseo ("vos", "tenés", "mirá", "fijate") sin exagerar, sin lunfardo argentino.

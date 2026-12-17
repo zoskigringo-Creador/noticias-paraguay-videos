@@ -1,5 +1,6 @@
 """Envía los videos y los textos listos para publicar al Telegram del usuario."""
 import os
+import time
 
 import requests
 
@@ -48,6 +49,23 @@ def _api(metodo, **kw):
     return requests.post(f"https://api.telegram.org/bot{tok}/{metodo}", timeout=300, **kw)
 
 
+def _api_texto(metodo, intentos=4, **kw):
+    """Mensajes de texto: si la conexión se corta se reintenta (no cuesta nada repetir un texto). Nunca tumba el video."""
+    for i in range(intentos):
+        try:
+            r = _api(metodo, **kw)
+            if r.status_code == 200:
+                return r
+            if r.status_code == 429:
+                time.sleep(int(r.json().get("parameters", {}).get("retry_after", 5)) + 1)
+                continue
+        except Exception as e:
+            print(f"   ! Telegram ({metodo}) intento {i + 1}: {type(e).__name__}")
+        time.sleep(3 * (i + 1))
+    print(f"   ! Telegram ({metodo}): no pude enviar este mensaje; sigo")
+    return None
+
+
 def _medidas(ruta):
     import subprocess
     try:
@@ -82,16 +100,16 @@ def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url, motivo="", por
              files={"document": (os.path.basename(ruta), f)})
     tt = texto_tiktok or f"{descripcion}\n{' '.join(hashtags[:5])}"
     ig = texto_instagram or f"{descripcion}\n\n{' '.join(hashtags)}"
-    _api("sendMessage", data={"chat_id": chat, "text": ("TIKTOK (copiar y pegar):\n\n" + tt)[:4000]})
-    _api("sendMessage", data={"chat_id": chat, "text": ("INSTAGRAM (copiar y pegar):\n\n" + ig)[:4000]})
+    _api_texto("sendMessage", data={"chat_id": chat, "text": ("TIKTOK (copiar y pegar):\n\n" + tt)[:4000]})
+    _api_texto("sendMessage", data={"chat_id": chat, "text": ("INSTAGRAM (copiar y pegar):\n\n" + ig)[:4000]})
     radar = f"\n\nRadar: {motivo}" if motivo else ""
     texto = f"(Solo para vos, NO publicar) Nota original: {fuente_url}{radar}"
-    _api("sendMessage", data={"chat_id": chat, "text": texto[:4000], "disable_web_page_preview": "true"})
+    _api_texto("sendMessage", data={"chat_id": chat, "text": texto[:4000], "disable_web_page_preview": "true"})
     return True
 
 
 def enviar_texto(txt):
-    _api("sendMessage", data={"chat_id": chat_id(), "text": txt[:4000]})
+    _api_texto("sendMessage", data={"chat_id": chat_id(), "text": txt[:4000]})
 
 
 def verificar():

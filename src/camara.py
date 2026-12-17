@@ -26,32 +26,30 @@ def _clamp(cx, cy, z):
 
 
 def objetivos_de(img):
-    """Detalles a mostrar (cx, cy, zoom en coordenadas del lienzo 1080x1920). Los deja escritos imagenes.py."""
+    """(zoom máximo, detalles) que dejó escritos imagenes.py. Zoom 1.0 = foto quieta y completa."""
     ruta = os.path.splitext(img)[0] + ".cam.json"
     try:
-        return [tuple(t) for t in json.load(open(ruta))]
+        d = json.load(open(ruta))
+        return float(d.get("zmax", 1.0)), [tuple(t) for t in d.get("obj", [])]
     except Exception:
-        return []
+        return 1.0, []
 
 
-def puntos_clave(objetivos, dur, semilla=0):
-    """Lista de (t, cx, cy, z): abre, empuja al detalle, respira, otro detalle... y cierra suave."""
-    n = max(2, int(round(dur / 3.8)) + 1)                       # un movimiento cada ~3,8 s
-    objs = list(objetivos) or [(W / 2, H * 0.46, 1.18)]
-    lado = -1 if semilla % 2 else 1
+def puntos_clave(zmax, objetivos, dur, semilla=0):
+    """Movimiento lento y simple: un empuje suave (o apertura) cada ~9 s, nunca más de 0,011 de zoom por segundo.
+    Con zmax 1.0 la foto no se mueve."""
+    if zmax <= 1.001:
+        return [(0.0, W / 2, H / 2, 1.0), (max(dur, 0.1), W / 2, H / 2, 1.0)]
+    cx, cy, _ = (objetivos or [(W / 2, H * 0.46, zmax)])[0]
+    z = min(zmax, 1.10)
+    n = max(1, int(round(dur / 9.0)))
     pts = [(W / 2, H / 2, 1.0)]
-    k = 0
-    for i in range(1, n):
-        if i == n - 1:
-            pts.append((W / 2 - lado * 20, H / 2, 1.04))
-        elif i % 2 == 1:                                          # empuje a un detalle
-            cx, cy, z = objs[k % len(objs)]
-            k += 1
-            pts.append((cx, cy, min(ZOOM_MAX, z)))
-        else:                                                     # respiro: más abierto, con leve deriva lateral
-            pts.append((W / 2 + lado * 34, H * 0.48, 1.06))
-            lado = -lado
-    return [(dur * i / (len(pts) - 1), *_clamp(cx, cy, z), z) for i, (cx, cy, z) in enumerate(pts)]
+    for i in range(n):
+        if i % 2 == 0:       # empuje hacia el detalle principal
+            pts.append((W / 2 + (cx - W / 2) * 0.5, H / 2 + (cy - H / 2) * 0.5, z))
+        else:                # apertura suave
+            pts.append((W / 2, H / 2, 1.0))
+    return [(dur * i / (len(pts) - 1), *_clamp(a, b, c), c) for i, (a, b, c) in enumerate(pts)]
 
 
 def _estado(pts, t):
@@ -70,7 +68,8 @@ def segmento(img, dur, salida, i=0):
     if src.shape[1] != W or src.shape[0] != H:
         src = cv2.resize(src, (W, H), interpolation=cv2.INTER_LANCZOS4)
     frames = max(1, int(round(dur * FPS)))
-    pts = puntos_clave(objetivos_de(img), dur, i)
+    zmax, objs = objetivos_de(img)
+    pts = puntos_clave(zmax, objs, dur, i)
     tmp = salida + ".part.mp4"
     p = subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}",

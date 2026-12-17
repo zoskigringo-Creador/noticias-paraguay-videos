@@ -14,7 +14,7 @@ VOZ_NORMAL = "es-PY-TaniaNeural"
 VOZ_FUTBOL = "es-PY-MarioNeural"
 
 SEGUNDOS_MAX = 59.0          # cada video dura como máximo esto
-CANTIDAD_POR_TANDA = int(os.getenv("CANTIDAD", "5"))
+CANTIDAD_POR_TANDA = int(os.getenv("CANTIDAD", "3"))
 MIN_FUTBOL_PROPORCION = 0.3  # al menos 30% de cada tanda es fútbol
 
 FUENTES = [
