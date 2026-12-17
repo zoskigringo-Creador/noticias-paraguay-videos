@@ -12,6 +12,9 @@ on:
       cantidad:
         description: "Cuántos videos generar"
         default: "3"
+      solo:
+        description: "Rehacer solo la noticia que contenga este texto en el título (vacío = normal)"
+        default: ""
       tanda:
         description: "manana / mediodia / tarde / noche (vacío = automático)"
         default: ""
@@ -51,9 +54,11 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           CANTIDAD: ${{ github.event.inputs.cantidad || '4' }}
           TANDA: ${{ github.event.inputs.tanda }}
+          SOLO: ${{ github.event.inputs.solo }}
         run: |
           ARGS="--cantidad $CANTIDAD"
           if [ -n "$TANDA" ]; then ARGS="$ARGS --tanda $TANDA"; fi
+          if [ -n "$SOLO" ]; then python src/main.py $ARGS --solo "$SOLO"; exit $?; fi
           python src/main.py $ARGS
 
       - name: Guardar copia de los videos (3 días)

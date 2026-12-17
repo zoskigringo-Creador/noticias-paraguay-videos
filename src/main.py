@@ -94,6 +94,7 @@ def main():
     ap.add_argument("--tanda", default=None, choices=["manana", "mediodia", "tarde", "noche"])
     ap.add_argument("--cantidad", type=int, default=config.CANTIDAD_POR_TANDA)
     ap.add_argument("--sin-telegram", action="store_true")
+    ap.add_argument("--solo", default="", help="rehacer solo la noticia cuyo título contenga este texto (ignora el historial)")
     a = ap.parse_args()
     tanda = a.tanda or tanda_actual()
     print(f"=== Tanda: {tanda} | videos: {a.cantidad} ===")
@@ -103,7 +104,13 @@ def main():
         telegram.chat_id()
 
     hist = cargar_hist()
-    todas = [n for n in noticias.solo_del_dia(noticias.recolectar()) if n["url"] not in hist]
+    todas = [n for n in noticias.solo_del_dia(noticias.recolectar()) if n["url"] not in hist or a.solo]
+    if a.solo:
+        buscadas = [n for n in todas if a.solo.lower() in n["titulo"].lower()]
+        print(f"--solo '{a.solo}': {len(buscadas)} noticia(s) encontradas")
+        if not buscadas:
+            telegram.enviar_texto(f"No encontré hoy una noticia con '{a.solo}' en el título.")
+            sys.exit(1)
     if len(todas) < 3:
         msg = "No pude leer suficientes noticias (revisa los logs de GitHub Actions)."
         print(msg)
@@ -119,7 +126,7 @@ def main():
     except Exception as e:
         leidas = []
         print("   ! no pude leer 'lo más leído':", e)
-    candidatas = ia.elegir(todas, tend, min(a.cantidad * 3, 9), leidas)
+    candidatas = buscadas[:1] if a.solo else ia.elegir(todas, tend, min(a.cantidad * 3, 9), leidas)
     elegidas, reserva = elegir_con_fotos(candidatas, todas, a.cantidad)
     cola = elegidas + reserva          # si una noticia se queda sin fotos reales, entra la siguiente
     print("Elegidas:")

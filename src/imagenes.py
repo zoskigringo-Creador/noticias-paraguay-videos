@@ -130,6 +130,7 @@ def _descargar_imagen(url, referer):
     im = Image.open(io.BytesIO(r.content))
     im.load()
     if max(im.size) < MIN_LADO_MAYOR or min(im.size) < MIN_LADO_MENOR:      # chicas = se ven borrosas al agrandarlas
+        print(f"      x {im.size[0]}x{im.size[1]} muy chica: {url[-90:]}")
         RECHAZOS["muy chica"] = RECHAZOS.get("muy chica", 0) + 1
         return None
     return im
@@ -146,6 +147,7 @@ def de_la_nota(url_nota, carpeta, maximo=8, inicio=0):
         return []
     print(f"   {len(urls)} imágenes candidatas en la nota")
     for u in urls:
+        print(f"      candidata: {u[-110:]}")
         if len(rutas) >= maximo:
             break
         try:
