@@ -187,16 +187,25 @@ def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=
     os.makedirs(carpeta_tmp, exist_ok=True)
     dur = duracion(audio) + 0.4
     dur_fotos = dur
-    # una cámara por foto, sin repetir: con pocas fotos cada una dura más y se recorre con movimiento continuo
-    imagenes = [x for x in imagenes if "plano" not in os.path.basename(x)] or list(imagenes)
-    n_seg = max(1, min(len(imagenes), round(dur_fotos / 5.0)))
-    secuencia = imagenes[:n_seg]
-    por_img = dur_fotos / n_seg
+    # una cámara por foto, sin repetir; los clips de video (si hay) van intercalados tal cual, sin audio
+    clips_ = [x for x in imagenes if x.endswith(".mp4")]
+    fotos_ = [x for x in imagenes if not x.endswith(".mp4") and "plano" not in os.path.basename(x)] or \
+             [x for x in imagenes if not x.endswith(".mp4")]
+    dur_clips = sum(duracion(c) for c in clips_)
     TR = 0.4                                     # duración de cada transición
+    n_foto = max(1, min(len(fotos_), round((dur_fotos - dur_clips) / 5.0))) if fotos_ else 0
+    n_tot = n_foto + len(clips_)
+    por_img = ((dur_fotos + TR * (n_tot - 1) - dur_clips) / n_foto) if n_foto else 0
+    secuencia = fotos_[:n_foto]
+    if clips_:                                   # el clip entra después de la primera foto
+        secuencia = secuencia[:1] + clips_ + secuencia[1:]
     segs = []
     for i, img in enumerate(secuencia):
+        if img.endswith(".mp4"):
+            segs.append(img)
+            continue
         sg = os.path.join(carpeta_tmp, f"seg{i}.mp4")
-        camara.segmento(img, por_img + (TR if n_seg > 1 else 0), sg, i)
+        camara.segmento(img, por_img, sg, i)
         segs.append(sg)
     t_principal = sum(duracion(x) for x in segs) - TR * (len(segs) - 1)     # hasta acá llega el video "con contenido"
     if outro and os.path.exists(outro):

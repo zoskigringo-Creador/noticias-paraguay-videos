@@ -7,3 +7,4 @@ faster-whisper
 googlenewsdecoder
 opencv-python-headless
 numpy
+yt-dlp

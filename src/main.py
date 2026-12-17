@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(__file__))
 
+import clips
 import config
 import portada
 import tarjetas
@@ -141,6 +142,14 @@ def main():
             palabras, dur = voz.sintetizar(g["guion"], n["futbol"], os.path.join(tmp, "voz.mp3"))
             fotos, resumen_fotos = imagenes.buscar(n["url"], g, os.path.join(tmp, "img"), 9, ia,
                                                    n.get("_rel") or relacionadas_de(n, todas))
+            try:
+                clip = clips.buscar(n["url"], g["titulo"], g["guion"], os.path.join(tmp, "clip"), ia, imagenes)
+            except Exception as e:
+                clip = None
+                print("   ! clips:", e)
+            if clip:
+                fotos = fotos[:1] + [clip] + fotos[1:]
+                resumen_fotos += ", 1 clip de video"
             if all(os.path.basename(f).startswith("tarjeta") for f in fotos):
                 print("   ! sin fotos reales: descarto esta noticia y paso a la siguiente (no se hace video de colores vacíos)")
                 continue
@@ -161,7 +170,7 @@ def main():
             outro = os.path.join(RAIZ, "assets", "outro.mp4")
             render.render(os.path.join(tmp, "voz.mp3"), palabras, fotos, g["titulo"], out,
                           os.path.join(tmp, "w"), tarjetas=tar, outro=outro)
-            foto_portada = next((f for f in fotos if not os.path.basename(f).startswith("tarjeta")), None)
+            foto_portada = next((f for f in fotos if f.endswith(".jpg") and not os.path.basename(f).startswith("tarjeta")), None)
             ruta_portada = None
             if foto_portada:
                 try:
