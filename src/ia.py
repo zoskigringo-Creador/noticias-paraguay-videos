@@ -233,7 +233,7 @@ ESTRUCTURA (obligatoria):
 2. QUÉ PASÓ: lo central en 2-3 frases cortas, con el dato más fuerte.
 3. POR QUÉ TE IMPORTA: qué cambia para la gente, para el hincha, para el bolsillo. Esto es lo que engancha.
 4. UN DETALLE que casi nadie nota o un giro (solo si sale del texto).
-5. CIERRE: una pregunta directa para que comenten ("¿Y vos qué pensás?", "¿Te afecta?", "¿Quién gana el clásico?") + invitación corta a seguir el canal.
+5. CIERRE: una pregunta directa para que comenten ("¿Y vos qué pensás?", "¿Te afecta?", "¿Quién gana el clásico?") + pedido corto de que NOS SIGAN ("seguinos para no perderte nada"). Es TikTok/Instagram: NUNCA digas "unite", "sumate" ni "canal"; decí siempre "seguinos".
 
 ESTILO:
 - Español paraguayo natural y cercano; voseo ("vos", "tenés", "mirá", "fijate") sin exagerar, sin lunfardo argentino.
@@ -265,6 +265,7 @@ También devolvé:
 Respondé SOLO JSON con las claves: titulo, guion, entidades, imagenes, hashtags, descripcion, texto_tiktok, texto_instagram, datos, lugar, portada."""
     d = _gemini(prompt)
     d["guion"] = _sin_medios(re.sub(r"\s+", " ", d["guion"]).strip())
+    d["guion"] = re.sub(r"(?i)\b(un[ií]te|sum[aá]te|suscrib[ií]te)( ahora)? (a|al|en el) (nuestro )?canal\b", "seguinos", d["guion"])
     d = _corregir(d)
     d["titulo"] = _sin_medios(d.get("titulo", noticia["titulo"]), False)[:70]
     d["descripcion"] = _sin_medios(d.get("descripcion", ""), False)

@@ -78,7 +78,8 @@ def elegir_con_fotos(candidatas, todas, cantidad):
             cand = [x for x in elegidas if not x["futbol"]]
             if cand:
                 elegidas[elegidas.index(cand[-1])] = n
-    return elegidas
+    reserva = sorted([m for m in medidas if m not in elegidas], key=lambda m: -m["n_fotos"])
+    return elegidas, reserva
 
 
 def tanda_actual():
@@ -117,7 +118,8 @@ def main():
         leidas = []
         print("   ! no pude leer 'lo más leído':", e)
     candidatas = ia.elegir(todas, tend, min(a.cantidad * 3, 9), leidas)
-    elegidas = elegir_con_fotos(candidatas, todas, a.cantidad)
+    elegidas, reserva = elegir_con_fotos(candidatas, todas, a.cantidad)
+    cola = elegidas + reserva          # si una noticia se queda sin fotos reales, entra la siguiente
     print("Elegidas:")
     for n in elegidas:
         print(f"  - {'[F] ' if n['futbol'] else ''}{n['fuente']}: {n['titulo']}  -> {n.get('motivo', '')}")
@@ -126,8 +128,10 @@ def main():
     shutil.rmtree(salida, ignore_errors=True)
     os.makedirs(salida)
     ok = 0
-    for i, n in enumerate(elegidas, 1):
-        print(f"\n--- Video {i}/{len(elegidas)}: {n['titulo']}")
+    for i, n in enumerate(cola, 1):
+        if ok >= a.cantidad:
+            break
+        print(f"\n--- Video {i} (van {ok}/{a.cantidad}): {n['titulo']}")
         tmp = os.path.join(RAIZ, "tmp", f"v{i}")
         shutil.rmtree(tmp, ignore_errors=True)
         os.makedirs(tmp)
@@ -137,6 +141,9 @@ def main():
             palabras, dur = voz.sintetizar(g["guion"], n["futbol"], os.path.join(tmp, "voz.mp3"))
             fotos, resumen_fotos = imagenes.buscar(n["url"], g, os.path.join(tmp, "img"), 9, ia,
                                                    n.get("_rel") or relacionadas_de(n, todas))
+            if all(os.path.basename(f).startswith("tarjeta") for f in fotos):
+                print("   ! sin fotos reales: descarto esta noticia y paso a la siguiente (no se hace video de colores vacíos)")
+                continue
             n["motivo"] = (n.get("motivo", "") + f" | fotos: {resumen_fotos}").strip(" |")
             out = os.path.join(salida, f"{tanda}_{i:02d}.mp4")
             try:
@@ -176,10 +183,10 @@ def main():
             shutil.rmtree(tmp, ignore_errors=True)
         guardar_hist(hist)
 
-    print(f"\nListo: {ok}/{len(elegidas)} videos")
+    print(f"\nListo: {ok}/{a.cantidad} videos")
     if not a.sin_telegram:
         try:
-            telegram.enviar_texto(f"Tanda de {tanda}: {ok} de {len(elegidas)} videos listos.")
+            telegram.enviar_texto(f"Tanda de {tanda}: {ok} de {a.cantidad} videos listos.")
         except Exception as e:
             print("   ! no pude enviar el resumen:", e)
     if ok == 0:

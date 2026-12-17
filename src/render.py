@@ -114,7 +114,7 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
                 grupos[gi + 1][0][1] if gi + 1 < len(grupos) else fin + 0.3)
             partes = []
             for j, (t2, _, _) in enumerate(grupo):
-                t2 = _limpiar(t2).upper().strip(".,;:¡!¿?\"")
+                t2 = _limpiar(t2).upper().strip(".;:\"").replace("…", "")      # se conservan comas y signos ¿? ¡!
                 if j == i:
                     partes.append("{\\c" + AMARILLO + "\\fscx100\\fscy100\\t(0,110,\\fscx112\\fscy112)\\t(110,220,\\fscx100\\fscy100)}" + t2 + "{\\r}")
                 else:

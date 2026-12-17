@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1702 630" width="1702" height="630">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17171b"/><stop offset="1" stop-color="#0E0E10"/></linearGradient></defs>
+<rect width="1702" height="630" fill="url(#g)"/>
+<polygon points="1055.24,0 1259.48,0 851.0,630 646.76,630" fill="#FFD400" opacity=".07"/>
+<polygon points="1361.6000000000001,0 1429.6799999999998,0 1021.1999999999999,630 953.1200000000001,630" fill="#FFD400" opacity=".12"/>
+<rect x="0" y="616.14" width="1702" height="13.86" fill="#FFD400"/>
+<g transform="translate(301.0 195.0) scale(0.24)">
+<circle cx="500" cy="500" r="470" fill="#0E0E10"/><circle cx="500" cy="500" r="470" fill="none" stroke="#FFD400" stroke-width="14"/>
+<g transform="translate(500 500) scale(.78) translate(-500 -520)"><path d="M 140 560 C 150 470 250 420 350 430 C 410 436 460 462 492 498
+ C 508 430 520 330 548 268 C 566 230 596 208 640 208 L 722 230 C 738 236 738 252 722 257 L 654 264
+ C 634 272 622 292 616 322 C 604 382 604 442 614 500 C 648 560 626 626 562 664 C 482 706 330 706 248 656
+ C 186 624 138 604 140 560 Z" fill="#FFD400"/>
+<path d="M 118 548 C 70 520 50 470 62 430 C 100 470 130 500 160 520 Z" fill="#FFD400"/>
+<g stroke="#FFD400" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" fill="none">
+<path d="M 400 690 L 378 840 L 340 900 M 378 840 L 410 900"/><path d="M 490 690 L 520 830 L 500 900 M 520 830 L 556 892"/></g>
+<circle cx="640" cy="236" r="12" fill="#0E0E10"/>
+<g fill="none" stroke="#0E0E10" stroke-width="8" stroke-linecap="round" opacity=".5">
+<path d="M 220 560 C 280 600 340 604 400 580"/><path d="M 250 622 C 310 650 380 650 440 626"/><path d="M 540 400 C 560 410 580 410 596 398"/></g></g></g>
+<text x="560.2" y="321.0" font-family="Poppins" font-weight="700" font-size="108.0" fill="#FFFFFF">ÑANDÚ</text>
+<text x="560.2" y="405.0" font-family="Poppins" font-weight="700" font-size="60.0" fill="#FFD400" letter-spacing="2">NOTICIAS</text>
+<text x="560.2" y="456.0" font-family="Poppins" font-weight="700" font-size="25.500000000000004" fill="#FFFFFF" opacity=".8">LO QUE PASA EN PARAGUAY, HOY</text>
+</svg>

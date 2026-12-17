@@ -33,7 +33,7 @@ import imagenes
 with mock.patch.object(noticias, "recolectar", lambda: [dict(n) for n in NOTI]), mock.patch.object(noticias, "solo_del_dia", lambda x: x), \
      mock.patch.object(noticias, "tendencias", lambda: ["apagón", "olimpia"]), \
      mock.patch.object(noticias, "leer_articulo", lambda u: "texto"), mock.patch.object(noticias, "google_noticias", lambda *a, **k: []), \
-     mock.patch.object(ia, "_gemini", fake_gemini), \
+     mock.patch.object(ia, "_gemini", fake_gemini), mock.patch.object(ia, "curar_imagenes", lambda t, g, items: list(range(len(items)))), \
      mock.patch.object(voz, "_gemini_tts", fake_tts), \
      mock.patch.object(voz, "_modelos_tts", lambda k: ["m"]), \
      mock.patch.object(imagenes, "de_la_nota", fake_notaimgs), \
