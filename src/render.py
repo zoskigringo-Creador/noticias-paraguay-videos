@@ -174,14 +174,12 @@ def _unir_con_transiciones(segs, tr, salida):
           "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", "-r", str(FPS), salida])
 
 
-def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=6.5, escenas=()):
-    """`escenas`: lista de (mp4, duración) de motion graphics que se intercalan entre las fotos."""
+def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=6.5, tarjetas=(), outro=None):
+    """`tarjetas`: [(png, t_ini, t_fin)] tarjetas de dato sobre el video, sincronizadas con la voz.
+    `outro`: mp4 de cierre con el logo (solo al final, sin subtítulos ni marca de agua)."""
     os.makedirs(carpeta_tmp, exist_ok=True)
     dur = duracion(audio) + 0.4
-    t_esc = sum(d for _, d in escenas)
-    if t_esc > dur * 0.45:                       # que las escenas no se coman el video
-        escenas, t_esc = escenas[:1], escenas[0][1] if escenas else 0
-    dur_fotos = dur - t_esc
+    dur_fotos = dur
     # si hay pocas fotos se repiten (con otro movimiento) para que el ritmo no sea lento
     n_seg = max(len(imagenes), min(10, round(dur_fotos / seg_por_foto)))
     secuencia = [imagenes[k % len(imagenes)] for k in range(n_seg)]
@@ -192,10 +190,9 @@ def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=
         sg = os.path.join(carpeta_tmp, f"seg{i}.mp4")
         _segmento(img, por_img + TR, sg, i)
         segs.append(sg)
-    # intercalar: primera escena tras la 1ª foto (el gancho es la foto), las demás repartidas
-    for k, (ruta, _) in enumerate(escenas):
-        pos = min(len(segs), 1 + k * max(1, len(segs) // max(1, len(escenas))))
-        segs.insert(pos + k, ruta)
+    t_principal = sum(duracion(x) for x in segs) - TR * (len(segs) - 1)     # hasta acá llega el video "con contenido"
+    if outro and os.path.exists(outro):
+        segs.append(outro)
     base = os.path.join(carpeta_tmp, "base.mp4")
     _unir_con_transiciones(segs, TR, base)
 
@@ -205,18 +202,30 @@ def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=
     crear_degradado(grad)
 
     marca = os.path.join(RAIZ, "assets", "marca.png")
+    fin_cont = min(dur, t_principal) if outro else 1e9           # subtítulos, marca y tarjetas no van en el cierre
     entradas = ["-i", base, "-i", grad, "-i", audio]
-    if os.path.exists(marca):      # marca de agua del canal (assets/marca.png, PNG transparente)
+    filtros, ult, k = [], "[0:v]", 3
+    filtros.append(f"{ult}[1:v]overlay=0:0:enable='lt(t,{fin_cont:.2f})'[a0]")
+    ult = "[a0]"
+    if os.path.exists(marca):      # marca de agua del canal, discreta, arriba a la izquierda
         entradas += ["-i", marca]
-        fc = (f"[0:v][1:v]overlay=0:0[a];[a][3:v]overlay=x=44:y=64:format=auto[b];"
-              f"[b]ass=filename='{ass}':fontsdir='{FUENTES_DIR}'[v]")
-    else:
-        fc = f"[0:v][1:v]overlay=0:0,ass=filename='{ass}':fontsdir='{FUENTES_DIR}'[v]"
+        filtros.append(f"{ult}[{k}:v]overlay=x=44:y=64:format=auto:enable='lt(t,{fin_cont:.2f})'[a{k}]")
+        ult, k = f"[a{k}]", k + 1
+    for png, t0, t1 in tarjetas:   # tarjeta de dato: entra deslizando y se va con fundido; alineadas por abajo
+        with Image.open(png) as _im:
+            y_t = 1650 - _im.height
+        entradas += ["-loop", "1", "-t", f"{t1 + 1:.2f}", "-i", png]
+        filtros.append(f"[{k}:v]format=rgba,fade=t=in:st={t0:.2f}:d=0.25:alpha=1,fade=t=out:st={t1 - 0.3:.2f}:d=0.3:alpha=1[c{k}]")
+        filtros.append(f"{ult}[c{k}]overlay=x='if(lt(t,{t0 + 0.3:.2f}),24-(1-(t-{t0:.2f})/0.3)*60,24)':y={y_t}:format=auto:enable='between(t,{t0:.2f},{t1:.2f})'[a{k}]")
+        ult, k = f"[a{k}]", k + 1
+    filtros.append(f"{ult}ass=filename='{ass}':fontsdir='{FUENTES_DIR}'[v]")
+    fc = ";".join(filtros)
+    audio_map = ["-af", "apad", "-shortest"] if outro else ["-shortest"]
     _run(["ffmpeg", "-y", "-loglevel", "error", *entradas,
           "-filter_complex", fc, "-map", "[v]", "-map", "2:a",
           "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-profile:v", "high", "-level", "4.2",
           "-maxrate", "16M", "-bufsize", "32M", "-pix_fmt", "yuv420p", "-r", str(FPS),
           "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
-          "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest",
+          "-c:a", "aac", "-b:a", "192k", "-ar", "48000", *audio_map,
           "-movflags", "+faststart", salida])
     return salida

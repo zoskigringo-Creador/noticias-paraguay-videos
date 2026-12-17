@@ -10,7 +10,8 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(__file__))
 
 import config
-import escenas
+import portada
+import tarjetas
 import ia
 import imagenes
 import noticias
@@ -91,17 +92,32 @@ def main():
             n["motivo"] = (n.get("motivo", "") + f" | fotos: {resumen_fotos}").strip(" |")
             out = os.path.join(salida, f"{tanda}_{i:02d}.mp4")
             try:
-                esc = escenas.construir(g, os.path.join(tmp, "esc"), fotos)
+                tar = tarjetas.construir(g, palabras, os.path.join(tmp, "tar"), dur)
             except Exception as e:
-                esc = []
-                print("   ! escenas animadas:", e)
-            print(f"   escenas animadas: {len(esc)}")
+                tar = []
+                print("   ! tarjetas de dato:", e)
+            try:
+                m = tarjetas.construir_mapa(g, palabras, os.path.join(tmp, "tar"), dur, tar)
+                if m:
+                    tar.append(m)
+            except Exception as e:
+                print("   ! mapa:", e)
+            print(f"   tarjetas sincronizadas (datos y mapa): {len(tar)}")
+            outro = os.path.join(RAIZ, "assets", "outro.mp4")
             render.render(os.path.join(tmp, "voz.mp3"), palabras, fotos, g["titulo"], out,
-                          os.path.join(tmp, "w"), escenas=esc)
+                          os.path.join(tmp, "w"), tarjetas=tar, outro=outro)
+            foto_portada = next((f for f in fotos if not os.path.basename(f).startswith("tarjeta")), None)
+            ruta_portada = None
+            if foto_portada:
+                try:
+                    ruta_portada = portada.crear(foto_portada, g.get("portada") or g["titulo"],
+                                                 os.path.join(salida, f"{tanda}_{i:02d}_portada.jpg"))
+                except Exception as e:
+                    print("   ! portada:", e)
             print(f"   video listo: {out} ({render.duracion(out):.1f}s)")
             json.dump(g, open(os.path.join(salida, f"{tanda}_{i:02d}.json"), "w"), ensure_ascii=False, indent=1)
             if not a.sin_telegram:
-                telegram.enviar_video(out, g["titulo"], g.get("descripcion", ""), g.get("hashtags", []), n["url"], n.get("motivo", ""))
+                telegram.enviar_video(out, g["titulo"], g.get("descripcion", ""), g.get("hashtags", []), n["url"], n.get("motivo", ""), ruta_portada)
             hist.append(n["url"])
             ok += 1
         except Exception:

@@ -12,6 +12,7 @@ from config import GEMINI_MODEL, MIN_FUTBOL_PROPORCION
 
 _MODELOS = []   # modelos a probar, en orden
 _MALOS = set()
+ROIS = {}         # ruta de foto -> hasta 2 regiones de detalle [x0,y0,x1,y1] (0-1) para armar otros planos
 FOCOS = {}        # ruta de foto -> posición horizontal del sujeto (0-1), según la visión
 _TEMP = set()      # modelos saturados (503/429) que se descansan un rato
 
@@ -235,10 +236,10 @@ También devolvé:
 - "hashtags": 7 hashtags (con #), mezcla de #Paraguay y del tema.
 - "descripcion": 1-2 frases para el pie del post, con una pregunta; sin nombrar medios.
 
-- "datos": hasta 2 cifras CLAVE que aparezcan textualmente en la noticia (cantidad de personas, montos en guaraníes, porcentajes, temperaturas, resultados), cada una {{"valor": "1.076", "etiqueta": "PICADURAS DE ALACRANES"}} con la etiqueta en mayúsculas y máximo 5 palabras. Si la noticia no trae cifras, []. NUNCA inventes una cifra.
-- "frases": 2 o 3 frases MUY cortas (máximo 7 palabras cada una, en mayúsculas) que resuman lo esencial para mostrar en pantalla como titulares animados.
-- "seccion": una etiqueta de 1 o 2 palabras para la esquina (ej: CLIMA, ECONOMÍA, FÚTBOL, SUCESOS, POLÍTICA, ESPECTÁCULOS).
-Respondé SOLO JSON con las claves: titulo, guion, entidades, imagenes, hashtags, descripcion, datos, frases, seccion."""
+- "datos": hasta 2 cifras CLAVE que aparezcan textualmente en la noticia (cantidad de personas, montos, porcentajes, temperaturas, resultados). Cada una: {{"valor": "1.691 mm", "etiqueta": "LLUVIA ACUMULADA EN EL AÑO", "dicho_como": "mil seiscientos noventa y uno milímetros"}}. "valor" corto (máx. 12 caracteres), "etiqueta" en mayúsculas de máx. 4 palabras, y "dicho_como" = las palabras EXACTAS de tu guion en las que se dice esa cifra (copiadas tal cual, 2 a 6 palabras). Si la noticia no trae cifras, []. NUNCA inventes una cifra.
+- "lugar": la ciudad paraguaya principal de la noticia si hay una (ej: "Asunción", "Ciudad del Este", "Encarnación"), o "" si no hay.
+- "portada": un titular de portada que enganche, MUY corto (máximo 7 palabras, sin punto final), con número, conflicto, urgencia o pregunta cuando sea posible. Mismo rigor que el resto: nada falso ni exagerado.
+Respondé SOLO JSON con las claves: titulo, guion, entidades, imagenes, hashtags, descripcion, datos, lugar, portada."""
     d = _gemini(prompt)
     d["guion"] = _sin_medios(re.sub(r"\s+", " ", d["guion"]).strip())
     d = _corregir(d)
@@ -252,11 +253,11 @@ def _corregir(d):
     try:
         r = _gemini(f"""Sos corrector de estilo en español rioplatense/paraguayo. Corregí SOLO ortografía, tildes (incluí mayúsculas), puntuación y
 concordancia en estos textos. NO cambies el sentido, las cifras, los nombres propios ni el voseo (mirá, sabés, tenés). No agregues ni quites ideas.
-Devolvé SOLO JSON con las mismas claves: {{"titulo": "...", "guion": "...", "frases": [...], "datos": [{{"valor": "...", "etiqueta": "..."}}]}}
+Devolvé SOLO JSON con las mismas claves: {{"titulo": "...", "guion": "...", "portada": "...", "datos": [{{"valor": "...", "etiqueta": "...", "dicho_como": "..."}}]}}
 
-{json.dumps({k: d.get(k) for k in ("titulo", "guion", "frases", "datos")}, ensure_ascii=False)}""")
+{json.dumps({k: d.get(k) for k in ("titulo", "guion", "portada", "datos")}, ensure_ascii=False)}""")
         if isinstance(r, dict) and len(str(r.get("guion", ""))) > 0.8 * len(d["guion"]):
-            for k in ("titulo", "guion", "frases", "datos"):
+            for k in ("titulo", "guion", "portada", "datos"):
                 if r.get(k):
                     d[k] = r[k]
     except Exception as e:
@@ -280,7 +281,8 @@ NO SIRVE si es un logo, una publicidad, una captura de texto o un comunicado, un
 (una ciudad cualquiera cuando se habla de un club), una imagen muy borrosa, desenfocada o de baja calidad, una captura de pantalla de televisión (con zócalos, barras de texto, logos de canal, pantalla dividida o gráficos encima), o si tiene una marca de agua de otro medio muy grande.
 Luego ordená las que sirven según el orden en que mejor acompañan el relato (de la más representativa a la menos).
 Además, para cada imagen que sirve, indicá "fx": la posición horizontal del sujeto principal (0.0 = borde izquierdo, 0.5 = centro, 1.0 = borde derecho), para poder recortarla en vertical sin cortar lo importante.
-Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve": true, "fx": 0.5}}], "orden": [indices que sirven, en orden]}}"""}]
+Además, para cada imagen que sirve, indicá en "roi" hasta 2 recuadros [x0,y0,x1,y1] (valores de 0 a 1) de detalles con valor periodístico que se puedan mostrar como un plano más cercano (una cara, un objeto clave, un cartel legible, la acción principal). Cada recuadro debe cubrir entre el 30 % y el 60 % de la imagen y no cortar al sujeto. Si no hay detalles buenos, [].
+Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve": true, "fx": 0.5, "roi": [[0.1,0.1,0.6,0.7]]}}], "orden": [indices que sirven, en orden]}}"""}]
     for i, (_, jpg) in enumerate(candidatas):
         partes.append({"text": f"Imagen {i}:"})
         partes.append({"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpg).decode()}})
@@ -290,6 +292,14 @@ Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve
             try:
                 if isinstance(a.get("fx"), (int, float)) and 0 <= a.get("i", -1) < len(candidatas):
                     FOCOS[candidatas[a["i"]][0]] = max(0.0, min(1.0, float(a["fx"])))
+                rr = []
+                for r in (a.get("roi") or [])[:2]:
+                    if isinstance(r, list) and len(r) == 4 and all(isinstance(v, (int, float)) for v in r):
+                        x0, y0, x1, y1 = [max(0.0, min(1.0, float(v))) for v in r]
+                        if 0.25 <= (x1 - x0) * (y1 - y0) <= 0.65 and x1 > x0 and y1 > y0:
+                            rr.append([x0, y0, x1, y1])
+                if rr and a.get("sirve") and 0 <= a.get("i", -1) < len(candidatas):
+                    ROIS[candidatas[a["i"]][0]] = rr
             except Exception:
                 pass
             print(f"      img {a.get('i')}: {'OK ' if a.get('sirve') else 'NO '} {str(a.get('ve', ''))[:80]}")

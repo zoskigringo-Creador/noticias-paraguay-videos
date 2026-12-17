@@ -14,7 +14,7 @@ def fake_gemini(prompt, json_mode=True, reintentos=5):
         return {"elegidas": [{"n": 0, "motivo": "clima"}, {"n": 3, "motivo": "ANDE"}, 1, 2, 4]}
     return {"titulo": "Apagón en Asunción: lo que tenés que saber",
             "guion": " ".join(["La ANDE informó que el servicio se normalizará pronto según ABC Color."] * 10),
-            "imagenes": ["power outage city night"], "datos": [{"valor": "10.000", "etiqueta": "clientes sin energía"}], "frases": ["TEMPORAL EN ASUNCIÓN", "10 MIL SIN LUZ"], "seccion": "SUCESOS", "entidades": ["ANDE Paraguay"], "hashtags": ["#Paraguay", "#ANDE"],
+            "imagenes": ["power outage city night"], "datos": [{"valor": "10.000", "etiqueta": "clientes sin energía", "dicho_como": "se normalizará pronto"}], "lugar": "Asunción", "portada": "10 mil clientes sin luz en Asunción", "entidades": ["ANDE Paraguay"], "hashtags": ["#Paraguay", "#ANDE"],
             "descripcion": "Resumen del día."}
 
 def fake_tts(texto, voz_, futbol, wav):

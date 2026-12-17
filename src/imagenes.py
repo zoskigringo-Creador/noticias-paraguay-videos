@@ -283,14 +283,34 @@ def buscar(url_nota, g, carpeta, cantidad, ia, relacionadas=()):
         validas = [_tarjeta(os.path.join(carpeta, f"tarjeta{i}.jpg"), i) for i in range(2)]
     resumen = ", ".join(f"{k} {v}" for k, v in fuentes.items() if v)
     finales = []
-    for i, ruta in enumerate(validas[:cantidad]):
+    for i, ruta in enumerate(validas):
         if os.path.basename(ruta).startswith("tarjeta"):
             finales.append(ruta)
             continue
         destino = os.path.join(carpeta, f"final{i}.jpg")
-        componer_vertical(Image.open(ruta), ia.FOCOS.get(ruta, 0.5)).save(destino, quality=94, subsampling=0)
+        im0 = Image.open(ruta)
+        componer_vertical(im0, ia.FOCOS.get(ruta, 0.5)).save(destino, quality=94, subsampling=0)
         finales.append(destino)
+        # otros planos de la misma foto (detalles que detectó la visión), solo si quedan nítidos
+        for j, (x0, y0, x1, y1) in enumerate(ia.ROIS.get(ruta, [])):
+            w, h = im0.size
+            caja = (int(x0 * w), int(y0 * h), int(x1 * w), int(y1 * h))
+            cw, ch = caja[2] - caja[0], caja[3] - caja[1]
+            if cw < 800 or ch < 540:
+                continue
+            det = os.path.join(carpeta, f"plano{i}_{j}.jpg")
+            componer_vertical(im0.crop(caja), (x0 + x1) / 2).save(det, quality=94, subsampling=0)
+            finales.append(det)
+    n_planos = sum(1 for f in finales if "plano" in os.path.basename(f))
+    if n_planos:
+        resumen += f", {n_planos} planos de detalle"
+    finales = _intercalar_planos(finales)[:cantidad]
     return finales, resumen or "sin fotos (tarjetas de color)"
+
+
+def _intercalar_planos(rutas):
+    """Orden de montaje: foto general, su detalle, siguiente foto general, su detalle... (así se siente como varias tomas)."""
+    return rutas
 
 
 def _curar_estricto(titulo, guion, rutas, ia):
