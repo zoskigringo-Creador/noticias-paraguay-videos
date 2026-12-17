@@ -417,3 +417,31 @@ def google_noticias(titulo, excluir_url="", maximo=4):
         if len(salida) >= maximo:
             break
     return salida
+
+
+def diagnostico_nota(url):
+    """Muestra (en el log) qué material trae una nota: fotos, enlaces a fotos grandes, iframes y videos. Solo para revisar."""
+    html = _get(url)
+    if not html:
+        print("   [diag] no pude leer la nota")
+        return
+    soup = BeautifulSoup(html, "html.parser")
+    print(f"   [diag] {url}  ({len(html)} caracteres)")
+    for im in soup.find_all("img")[:60]:
+        a = {k: str(im.get(k))[-95:] for k in ("src", "data-src", "data-lazy-src", "srcset", "width", "height", "class") if im.get(k)}
+        print("   [diag] img", a)
+    for a in soup.find_all("a", href=True):
+        if re.search(r"\.(jpe?g|png|webp)(\?|$)", a["href"], re.I):
+            print("   [diag] enlace a foto:", a["href"][-110:])
+    for t in soup.find_all(["iframe", "video", "source", "blockquote"]):
+        print("   [diag]", t.name, {k: str(v)[:110] for k, v in t.attrs.items() if k in ("src", "data-src", "cite", "class", "type", "data-instgrm-permalink")})
+    crudas = []
+    for m in re.finditer(r"https?:\\?/\\?/[^\"'\s<>\\]+?\.(?:jpe?g|png|webp|mp4|m3u8)", html):
+        u = m.group(0).replace("\\/", "/")
+        if u not in crudas:
+            crudas.append(u)
+    print(f"   [diag] {len(crudas)} enlaces de foto/video en el HTML crudo:")
+    for u in crudas[:40]:
+        print("   [diag]  ", u[-120:])
+    for pal in ("instagram", "gallery", "galeria", "swiper", "slick", "lightbox", "collage"):
+        print(f"   [diag] '{pal}' aparece {html.lower().count(pal)} veces")

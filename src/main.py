@@ -108,6 +108,11 @@ def main():
     if a.solo:
         buscadas = [n for n in todas if a.solo.lower() in n["titulo"].lower()]
         print(f"--solo '{a.solo}': {len(buscadas)} noticia(s) encontradas")
+        for b in buscadas[:1]:
+            try:
+                noticias.diagnostico_nota(b["url"])
+            except Exception as e:
+                print("   ! diagnóstico:", e)
         if not buscadas:
             telegram.enviar_texto(f"No encontré hoy una noticia con '{a.solo}' en el título.")
             sys.exit(1)
