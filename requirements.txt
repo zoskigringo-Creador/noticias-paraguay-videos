@@ -5,3 +5,5 @@ edge-tts>=7.0
 Pillow
 faster-whisper
 googlenewsdecoder
+opencv-python-headless
+numpy
