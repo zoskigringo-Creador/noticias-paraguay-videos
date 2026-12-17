@@ -66,7 +66,16 @@ def _gemini(prompt, json_mode=True, reintentos=4):
         modelo = modelos[0]
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
         for i in range(reintentos):
-            r = requests.post(url, params={"key": key}, json=body, timeout=90)
+            try:
+                r = requests.post(url, params={"key": key}, json=body, timeout=(15, 60))
+            except requests.exceptions.RequestException as e:
+                # Gemini colgado o conexión cortada: no tumba el video, se prueba otro modelo (o se reintenta)
+                print(f"   ! Gemini {modelo} sin respuesta ({type(e).__name__}), intento {i + 1}")
+                if len([m for m in _MODELOS if m not in _MALOS]) > 1:
+                    _TEMP.add(modelo)
+                    break
+                time.sleep(5 * (i + 1))
+                continue
             if r.status_code == 200:
                 try:
                     txt = r.json()["candidates"][0]["content"]["parts"][0]["text"]

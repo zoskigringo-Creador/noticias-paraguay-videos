@@ -91,7 +91,12 @@ def _gemini_tts(texto, voz, futbol, wav):
     for modelo in _modelos_tts(key):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
         for i in range(4):
-            r = requests.post(url, params={"key": key}, json=body, timeout=180)
+            try:
+                r = requests.post(url, params={"key": key}, json=body, timeout=(15, 120))
+            except requests.exceptions.RequestException as e:
+                print(f"   ! voz Gemini sin respuesta ({type(e).__name__}), intento {i + 1}")
+                time.sleep(5 * (i + 1))
+                continue
             if r.status_code == 200:
                 try:
                     parte = r.json()["candidates"][0]["content"]["parts"][0]["inlineData"]

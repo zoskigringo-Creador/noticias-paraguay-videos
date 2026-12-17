@@ -76,6 +76,27 @@ def _medidas(ruta):
         return 1080, 1920, 0
 
 
+def _documento(ruta, leyenda, intentos=4):
+    """Envía un archivo como documento (sin recompresión). Reintenta si Telegram corta y deja constancia en el log."""
+    for i in range(intentos):
+        try:
+            with open(ruta, "rb") as f:
+                r = _api("sendDocument", data={"chat_id": chat_id(), "caption": leyenda},
+                         files={"document": (os.path.basename(ruta), f)})
+            if r.status_code == 200:
+                print(f"   Telegram recibió archivo {os.path.basename(ruta)} ({os.path.getsize(ruta) / 1e6:.1f} MB)")
+                return True
+            if r.status_code == 429:
+                time.sleep(int(r.json().get("parameters", {}).get("retry_after", 5)) + 1)
+                continue
+            print(f"   ! Telegram archivo {os.path.basename(ruta)}: {r.status_code} {r.text[:150]}")
+        except Exception as e:
+            print(f"   ! Telegram archivo {os.path.basename(ruta)} intento {i + 1}: {type(e).__name__}")
+        time.sleep(3 * (i + 1))
+    print(f"   ! no pude enviar {os.path.basename(ruta)}")
+    return False
+
+
 def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url, motivo="", portada=None, texto_tiktok="", texto_instagram=""):
     chat = chat_id()
     ancho, alto, dur = _medidas(ruta)
@@ -92,12 +113,8 @@ def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url, motivo="", por
     except Exception:
         pass
     if portada and os.path.exists(portada):   # portada lista para subir (como archivo: sin recompresión)
-        with open(portada, "rb") as f:
-            _api("sendDocument", data={"chat_id": chat, "caption": "Portada 1080x1920 para este video"},
-                 files={"document": (os.path.basename(portada), f)})
-    with open(ruta, "rb") as f:   # el original sin recomprimir, para publicar en Full HD
-        _api("sendDocument", data={"chat_id": chat, "caption": "Archivo original Full HD 1080x1920 (el que tenés que subir a TikTok/Reels)"},
-             files={"document": (os.path.basename(ruta), f)})
+        _documento(portada, "Portada 1080x1920 para este video")
+    _documento(ruta, "Archivo original Full HD 1080x1920 (el que tenés que subir a TikTok/Reels)")
     tt = texto_tiktok or f"{descripcion}\n{' '.join(hashtags[:5])}"
     ig = texto_instagram or f"{descripcion}\n\n{' '.join(hashtags)}"
     _api_texto("sendMessage", data={"chat_id": chat, "text": ("TIKTOK (copiar y pegar):\n\n" + tt)[:4000]})
