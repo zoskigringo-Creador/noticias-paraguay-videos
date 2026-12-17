@@ -49,7 +49,7 @@ def videos_de_la_nota(url):
             add(yt, f"https://www.youtube.com/watch?v={m.group(1)}")
     for m in re.finditer(r"https?://[^\"'\s]+\.(?:mp4|m3u8)[^\"'\s]*", html):
         add(directos, m.group(0).replace("\\/", "/"))
-    directos = [u for u in directos if not re.search(r"(ads?|publicidad|banner|preroll)", u, re.I)]
+    directos = [u for u in directos if not re.search(r"(^|[/_.=-])(ads?|publicidad|banner|preroll)([/_.=?&-]|$)", u.split("//", 1)[-1], re.I)]
     return directos[:3] + yt[:1]
 
 

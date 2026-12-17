@@ -310,6 +310,8 @@ def imagenes_articulo(url, maximo=8):
         u = urljoin(url, u.strip())
         if not u.startswith("http") or _MAL.search(_nombre_archivo(u)):
             return
+        if re.search(r"banner|\.gif(\?|$)|\.svg(\?|$)|/themes/|/assets/", u, re.I):   # publicidades y adornos del sitio: no ocupan lugar
+            return
         clave = u.split("?")[0]
         if all(clave != x.split("?")[0] for x in out):
             out.append(u)
@@ -346,6 +348,7 @@ def imagenes_articulo(url, maximo=8):
 
 def _agrandar(u):
     """Los diarios con Arc Resizer sirven miniaturas por defecto: pedimos más ancho si el enlace lo permite."""
+    u = re.sub(r"-\d{2,4}x\d{2,4}(\.(?:jpe?g|png|webp))(\?|$)", r"\1\2", u)       # WordPress: la miniatura -300x169 -> la original
     if "/resizer/" in u and "width=" in u:
         try:
             w = int(re.search(r"width=(\d+)", u).group(1))

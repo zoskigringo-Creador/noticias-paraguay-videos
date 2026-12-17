@@ -326,6 +326,7 @@ def curar_imagenes(titulo, guion, candidatas, sujeto=None):
     if sujeto:
         bloque_sujeto = (f'La noticia trata de {sujeto["nombre"]} ({sujeto.get("quien", "")}). Para cada imagen que sirve indicá "es_sujeto": true si por el contexto '
                          f'(sexo, rol, camiseta, escena) podría mostrar a esa persona, y false si muestra a otra persona o a otro tema (por ejemplo un familiar, un paisaje o una escena sin relación). '
+                         f'Si la imagen muestra otro deporte u otra actividad que la de esa persona (por ejemplo rugby cuando es futbolista), es false. '
                          f'No identifiques a nadie por su cara: juzgá solo por el contexto visible.\n')
         campo_sujeto = ', "es_sujeto": true'
     partes = [{"text": f"""Noticia: {titulo}
