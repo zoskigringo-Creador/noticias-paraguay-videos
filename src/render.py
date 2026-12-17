@@ -4,6 +4,8 @@ import subprocess
 
 from PIL import Image
 
+import camara
+
 W, H, FPS = 1080, 1920, 30
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FUENTES_DIR = os.path.join(RAIZ, "assets", "fonts")
@@ -162,7 +164,12 @@ def _unir_con_transiciones(segs, tr, salida):
     entradas, filtros, acum = [], [], largos[0]
     prev = "0:v"
     for k in range(1, len(segs)):
-        tipo = "fade" if segs[k].endswith(("dato0.mp4", "dato1.mp4", "frases.mp4")) else TRANSICIONES[(k - 1) % len(TRANSICIONES)]
+        if segs[k].endswith("outro.mp4"):
+            tipo = "zoomin"                                    # entrada al cierre con el logo
+        elif segs[k].endswith(("dato0.mp4", "dato1.mp4", "frases.mp4")):
+            tipo = "fade"
+        else:
+            tipo = TRANSICIONES[(k - 1) % len(TRANSICIONES)]
         off = max(0.0, acum - tr)
         out = f"v{k}"
         filtros.append(f"[{prev}][{k}:v]xfade=transition={tipo}:duration={tr}:offset={off:.3f}[{out}]")
@@ -180,15 +187,16 @@ def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=
     os.makedirs(carpeta_tmp, exist_ok=True)
     dur = duracion(audio) + 0.4
     dur_fotos = dur
-    # si hay pocas fotos se repiten (con otro movimiento) para que el ritmo no sea lento
-    n_seg = max(len(imagenes), min(10, round(dur_fotos / seg_por_foto)))
-    secuencia = [imagenes[k % len(imagenes)] for k in range(n_seg)]
+    # una cámara por foto, sin repetir: con pocas fotos cada una dura más y se recorre con movimiento continuo
+    imagenes = [x for x in imagenes if "plano" not in os.path.basename(x)] or list(imagenes)
+    n_seg = max(1, min(len(imagenes), round(dur_fotos / 5.0)))
+    secuencia = imagenes[:n_seg]
     por_img = dur_fotos / n_seg
     TR = 0.4                                     # duración de cada transición
     segs = []
     for i, img in enumerate(secuencia):
         sg = os.path.join(carpeta_tmp, f"seg{i}.mp4")
-        _segmento(img, por_img + TR, sg, i)
+        camara.segmento(img, por_img + (TR if n_seg > 1 else 0), sg, i)
         segs.append(sg)
     t_principal = sum(duracion(x) for x in segs) - TR * (len(segs) - 1)     # hasta acá llega el video "con contenido"
     if outro and os.path.exists(outro):
@@ -219,10 +227,18 @@ def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=
         filtros.append(f"{ult}[c{k}]overlay=x='if(lt(t,{t0 + 0.3:.2f}),24-(1-(t-{t0:.2f})/0.3)*60,24)':y={y_t}:format=auto:enable='between(t,{t0:.2f},{t1:.2f})'[a{k}]")
         ult, k = f"[a{k}]", k + 1
     filtros.append(f"{ult}ass=filename='{ass}':fontsdir='{FUENTES_DIR}'[v]")
+    sfx = os.path.join(RAIZ, "assets", "outro_sfx.wav")
+    if outro and os.path.exists(sfx):      # sonido de transición + golpe cuando aterriza el logo
+        entradas += ["-i", sfx]
+        ms = int(max(0.0, t_principal - TR) * 1000)
+        filtros.append(f"[2:a]apad=whole_dur={duracion(base):.3f}[va];[{k}:a]volume=0.7,adelay={ms}|{ms}[sf];[va][sf]amix=inputs=2:normalize=0:duration=longest[ao]")
+        mapa_audio, audio_map = "[ao]", ["-shortest"]
+    else:
+        mapa_audio = "2:a"
+        audio_map = ["-af", "apad", "-shortest"] if outro else ["-shortest"]
     fc = ";".join(filtros)
-    audio_map = ["-af", "apad", "-shortest"] if outro else ["-shortest"]
     _run(["ffmpeg", "-y", "-loglevel", "error", *entradas,
-          "-filter_complex", fc, "-map", "[v]", "-map", "2:a",
+          "-filter_complex", fc, "-map", "[v]", "-map", mapa_audio,
           "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-profile:v", "high", "-level", "4.2",
           "-maxrate", "16M", "-bufsize", "32M", "-pix_fmt", "yuv420p", "-r", str(FPS),
           "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",

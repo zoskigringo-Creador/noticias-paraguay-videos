@@ -384,3 +384,36 @@ def relacionadas(noticia, todas, minimo=0.3, maximo=4):
         if comun >= 3 or comun / len(a | b) >= minimo or (comun >= 2 and comun / min(len(a), len(b)) >= 0.5):
             out.append((comun / len(a | b), n["url"]))
     return [u for _, u in sorted(out, reverse=True)[:maximo]]
+
+
+def google_noticias(titulo, excluir_url="", maximo=4):
+    """Notas de CUALQUIER diario sobre el mismo hecho, vía Google Noticias (RSS). Devuelve URLs reales de los diarios.
+    Si no se puede resolver el enlace, se descarta: mejor menos notas que una equivocada."""
+    import urllib.parse
+    try:
+        from googlenewsdecoder import gnewsdecoder
+    except Exception as e:
+        print("   ! googlenewsdecoder no disponible:", e)
+        return []
+    palabras = [w for w in re.findall(r"\w+", titulo) if len(w) > 2][:12]
+    q = urllib.parse.quote(" ".join(palabras) + " when:2d")
+    url = f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=PY&ceid=PY:es-419"
+    try:
+        feed = feedparser.parse(requests.get(url, headers=UA, timeout=25).content)
+    except Exception as e:
+        print("   ! Google Noticias:", e)
+        return []
+    salida, vistos = [], set()
+    for e in feed.entries[:10]:
+        try:
+            r = gnewsdecoder(e.link, interval=1)
+            u = r.get("decoded_url") if r.get("status") else None
+        except Exception:
+            u = None
+        if not u or u in vistos or u.split("?")[0] == excluir_url.split("?")[0]:
+            continue
+        vistos.add(u)
+        salida.append(u)
+        if len(salida) >= maximo:
+            break
+    return salida

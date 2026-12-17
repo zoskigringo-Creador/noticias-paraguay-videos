@@ -32,7 +32,7 @@ def fake_notaimgs(url, carpeta, maximo=8, inicio=0):
 import imagenes
 with mock.patch.object(noticias, "recolectar", lambda: [dict(n) for n in NOTI]), mock.patch.object(noticias, "solo_del_dia", lambda x: x), \
      mock.patch.object(noticias, "tendencias", lambda: ["apagón", "olimpia"]), \
-     mock.patch.object(noticias, "leer_articulo", lambda u: "texto"), \
+     mock.patch.object(noticias, "leer_articulo", lambda u: "texto"), mock.patch.object(noticias, "google_noticias", lambda *a, **k: []), \
      mock.patch.object(ia, "_gemini", fake_gemini), \
      mock.patch.object(voz, "_gemini_tts", fake_tts), \
      mock.patch.object(voz, "_modelos_tts", lambda k: ["m"]), \

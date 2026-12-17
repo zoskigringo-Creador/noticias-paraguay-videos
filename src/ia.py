@@ -196,12 +196,33 @@ def _sin_medios(txt, por_frases=True):
     return re.sub(r"\s{2,}", " ", re.sub(r"\s+([,.;:!?])", r"\1", txt)).strip()
 
 
+def misma_noticia(noticia, todas, maximo=5):
+    """URLs de notas de otros diarios (de las que ya leímos hoy) que cuentan EL MISMO hecho."""
+    otras = [n for n in _intercalar([x for x in todas if x["url"] != noticia["url"]], 200)]
+    if not otras:
+        return []
+    lista = "\n".join(f"{i}. [{n['fuente']}] {n['titulo']}" for i, n in enumerate(otras))
+    try:
+        r = _gemini(f"""Noticia base: "{noticia['titulo']}"
+De esta lista, devolvé los números de las notas que cuentan EXACTAMENTE el mismo hecho (mismo suceso, partido, anuncio o persona en el mismo
+momento). No incluyas temas parecidos ni del mismo tema general. Si no hay ninguna, lista vacía.
+{lista}
+Respondé SOLO JSON: {{"indices": [..]}}""")
+        idx = [int(i) for i in (r.get("indices") or []) if str(i).lstrip("-").isdigit()]
+    except Exception as e:
+        print("   ! misma noticia (Gemini):", e)
+        return []
+    return [otras[i]["url"] for i in idx if 0 <= i < len(otras)][:maximo]
+
+
 def guion(noticia, contexto, tanda, es_futbol):
-    saludo = {"manana": "Es la tanda de la mañana (podés abrir con un 'buen día' breve, pero el gancho va primero)",
-              "tarde": "Es la tanda de la tarde",
-              "noche": "Es la tanda de la noche (podés cerrar con tono de 'lo que dejó el día')"}.get(tanda, "")
+    saludo = "Nunca saludes: nada de 'buen día', 'buenas tardes', 'buenas noches' ni 'hola'. Arrancá directo con el gancho"
+    if noticia.get("n_fotos", 9) <= 1:     # una sola foto: video corto, que no se haga pesado
+        largo = "unos 28-32 segundos (entre 75 y 90 palabras); es una noticia con poco material, andá al grano"
+    else:
+        largo = "unos 50-55 segundos (entre 130 y 150 palabras)"
     prompt = f"""Sos guionista estrella de videos verticales de noticias para el público de Paraguay (TikTok, Reels, Shorts). {saludo}.
-Escribí el guion de UN video de unos 50-55 segundos (entre 130 y 150 palabras) sobre esta noticia. Se lo va a leer una voz en off, así que tiene que sonar a una persona CONTANDO ALGO A UN AMIGO, no a un locutor leyendo un diario.
+Escribí el guion de UN video de {largo} sobre esta noticia. Se lo va a leer una voz en off, así que tiene que sonar a una persona CONTANDO ALGO A UN AMIGO, no a un locutor leyendo un diario.
 
 TITULAR (solo referencia, no lo copies): {noticia['titulo']}
 TEXTO DE REFERENCIA (usalo solo para entender los hechos):

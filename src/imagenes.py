@@ -1,6 +1,7 @@
 """Solo fotos de la propia nota y de otros diarios sobre el mismo hecho (nunca stock ni imágenes externas)."""
 import hashlib
 import io
+import json
 import os
 import random
 import time
@@ -28,6 +29,8 @@ def _tarjeta(ruta, i):
     return ruta
 
 
+MIN_LADO_MAYOR, MIN_LADO_MENOR = 800, 480   # antes 1000 x 560: con 800 px entran más fotos reales (se acercan menos)
+RECHAZOS = {}        # por qué se descartaron imágenes (diagnóstico en el log)
 BLOQUE_H = 1300      # alto de la foto cuando es horizontal (el resto se rellena con su propio fondo desenfocado)
 
 
@@ -67,6 +70,36 @@ def componer_vertical(im, fx=0.5):
     return fondo
 
 
+def puntos_camara(tam, fx, rois):
+    """Detalles (cx, cy, zoom) en coordenadas del lienzo 1080x1920 que produce `componer_vertical` para esta foto."""
+    w, h = tam
+    if h / w >= 1.62:                                  # pantalla completa (ImageOps.fit, centrado 0.4 vertical)
+        s = max(W / w, H / h)
+        ox, oy = (w * s - W) * fx, (h * s - H) * 0.4
+        mapa = lambda u, v: (u * w * s - ox, v * h * s - oy)
+        esc_w, esc_h = w * s, h * s
+    else:                                              # bloque sobre fondo desenfocado
+        esc = min(BLOQUE_H / h, 1.6)
+        if w * esc < W:
+            esc = W / w
+        nw, nh = int(round(w * esc)), int(round(h * esc))
+        x0 = int(max(0, min(nw - W, fx * nw - W / 2))) if nw > W else 0
+        y0 = (H - nh) // 2
+        mapa = lambda u, v: (u * nw - x0, y0 + v * nh)
+        esc_w, esc_h = nw, nh
+    res = []
+    for (a, b, c, d) in rois:
+        cx, cy = mapa((a + c) / 2, (b + d) / 2)
+        rw, rh = (c - a) * esc_w, (d - b) * esc_h
+        z = max(1.10, min(1.26, 0.92 * min(W / max(rw, 1), H / max(rh, 1))))
+        if 0 <= cx <= W and 0 <= cy <= H:
+            res.append([round(cx, 1), round(cy, 1), round(z, 3)])
+    if not res:                                        # sin detalles detectados: un empuje suave hacia el foco
+        cx, cy = mapa(fx, 0.42)
+        res.append([round(min(max(cx, 0), W), 1), round(cy, 1), 1.16])
+    return res
+
+
 def _hash(im):
     p = im.convert("L").resize((8, 8))
     px = list(p.getdata()); m = sum(px) / 64
@@ -80,11 +113,16 @@ UA_BOT = {"User-Agent": "NoticiasParaguayBot/1.0 (https://github.com/zoskigringo
 def _descargar_imagen(url, referer):
     cab = dict(UA_BOT) if "wikimedia.org" in url else dict(noticias.UA)
     r = requests.get(url, timeout=30, headers={**cab, "Referer": referer, "Accept": "image/avif,image/webp,image/*,*/*;q=0.8"})
-    if r.status_code != 200 or len(r.content) < 15000:
+    if r.status_code != 200:
+        RECHAZOS["http " + str(r.status_code)] = RECHAZOS.get("http " + str(r.status_code), 0) + 1
+        return None
+    if len(r.content) < 10000:
+        RECHAZOS["archivo mínimo"] = RECHAZOS.get("archivo mínimo", 0) + 1
         return None
     im = Image.open(io.BytesIO(r.content))
     im.load()
-    if max(im.size) < 1000 or min(im.size) < 560:      # chicas = se ven borrosas al agrandarlas
+    if max(im.size) < MIN_LADO_MAYOR or min(im.size) < MIN_LADO_MENOR:      # chicas = se ven borrosas al agrandarlas
+        RECHAZOS["muy chica"] = RECHAZOS.get("muy chica", 0) + 1
         return None
     return im
 
@@ -268,7 +306,7 @@ def buscar(url_nota, g, carpeta, cantidad, ia, relacionadas=()):
     fuentes = {}
     validas = _curar(titulo, guion, de_la_nota(url_nota, carpeta, maximo=8), ia)
     fuentes["nota"] = len(validas)
-    print(f"   fotos de la nota válidas: {len(validas)}")
+    print(f"   fotos de la nota válidas: {len(validas)}  (descartes por tamaño/descarga: {RECHAZOS or 'ninguno'})")
     if True:   # siempre se miran las notas de otros diarios sobre el mismo hecho: se queda la mejor foto de todas
         extra = []
         print(f"   notas relacionadas de otros diarios: {len(relacionadas)}")
@@ -291,19 +329,11 @@ def buscar(url_nota, g, carpeta, cantidad, ia, relacionadas=()):
         im0 = Image.open(ruta)
         componer_vertical(im0, ia.FOCOS.get(ruta, 0.5)).save(destino, quality=94, subsampling=0)
         finales.append(destino)
-        # otros planos de la misma foto (detalles que detectó la visión), solo si quedan nítidos
-        for j, (x0, y0, x1, y1) in enumerate(ia.ROIS.get(ruta, [])):
-            w, h = im0.size
-            caja = (int(x0 * w), int(y0 * h), int(x1 * w), int(y1 * h))
-            cw, ch = caja[2] - caja[0], caja[3] - caja[1]
-            if cw < 800 or ch < 540:
-                continue
-            det = os.path.join(carpeta, f"plano{i}_{j}.jpg")
-            componer_vertical(im0.crop(caja), (x0 + x1) / 2).save(det, quality=94, subsampling=0)
-            finales.append(det)
-    n_planos = sum(1 for f in finales if "plano" in os.path.basename(f))
-    if n_planos:
-        resumen += f", {n_planos} planos de detalle"
+        # detalles de la misma foto (los detecta la visión): la cámara virtual los recorre sin cortar la toma
+        fx = ia.FOCOS.get(ruta, 0.5)
+        objetivos = puntos_camara(im0.size, fx, ia.ROIS.get(ruta, []))
+        with open(os.path.splitext(destino)[0] + ".cam.json", "w") as fh:
+            json.dump(objetivos, fh)
     finales = _intercalar_planos(finales)[:cantidad]
     return finales, resumen or "sin fotos (tarjetas de color)"
 
@@ -319,3 +349,12 @@ def _curar_estricto(titulo, guion, rutas, ia):
         return []
     ok = ia.curar_imagenes(titulo, guion, [(r, _miniatura(r)) for r in rutas])
     return [rutas[i] for i in ok] if ok else []
+
+
+def contar_fotos(url_nota, carpeta):
+    """Cuántas fotos grandes y distintas trae la nota (sin pasar por la visión). Se usa para elegir noticias con material."""
+    try:
+        rutas = de_la_nota(url_nota, carpeta, maximo=6)
+    except Exception:
+        return 0
+    return len(rutas)

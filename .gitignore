@@ -3,3 +3,5 @@ salida/
 tmp/
 *.mp3
 *.mp4
+!assets/outro.mp4
+!assets/outro_sfx.wav

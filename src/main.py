@@ -1,5 +1,6 @@
 """Genera una tanda de videos de noticias de Paraguay y los manda a Telegram."""
 import argparse
+from zoneinfo import ZoneInfo
 import json
 import os
 import shutil
@@ -34,9 +35,55 @@ def guardar_hist(h):
     json.dump(h[-400:], open(HIST, "w"), indent=0, ensure_ascii=False)
 
 
+def relacionadas_de(n, todas):
+    """Mismo hecho en otros diarios: coincidencia de títulos + Gemini sobre las notas de hoy + Google Noticias."""
+    urls = list(noticias.relacionadas(n, todas))
+    for fn, nombre in ((lambda: ia.misma_noticia(n, todas), "Gemini"),
+                       (lambda: noticias.google_noticias(n["titulo"], n["url"]), "Google Noticias")):
+        try:
+            for u in fn():
+                if u not in urls and u != n["url"]:
+                    urls.append(u)
+        except Exception as e:
+            print(f"   ! relacionadas ({nombre}):", e)
+    print(f"   notas del mismo hecho en otros diarios: {len(urls)}")
+    return urls[:7]
+
+
+def elegir_con_fotos(candidatas, todas, cantidad):
+    """Entre las candidatas del radar, prioriza las que tienen material (fotos reales) y mantiene la cuota de fútbol."""
+    from concurrent.futures import ThreadPoolExecutor
+    base = os.path.join(RAIZ, "tmp", "conteo")
+    shutil.rmtree(base, ignore_errors=True)
+
+    def medir(k_n):
+        k, n = k_n
+        n["_rel"] = relacionadas_de(n, todas)
+        propias = imagenes.contar_fotos(n["url"], os.path.join(base, f"{k}"))
+        otras = sum(min(2, imagenes.contar_fotos(u, os.path.join(base, f"{k}_{j}"))) for j, u in enumerate(n["_rel"][:3]))
+        n["n_fotos"] = propias + otras
+        return n
+
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        medidas = list(ex.map(medir, enumerate(candidatas)))
+    shutil.rmtree(base, ignore_errors=True)
+    for n in medidas:
+        print(f"  fotos disponibles ({n['n_fotos']}): {n['titulo'][:70]}")
+    orden = sorted(range(len(medidas)), key=lambda i: (medidas[i]["n_fotos"] < 3, i))    # con material primero, respetando el radar
+    elegidas = [medidas[i] for i in orden[:cantidad]]
+    min_fut = max(1, round(cantidad * config.MIN_FUTBOL_PROPORCION))
+    if sum(1 for n in elegidas if n["futbol"]) < min_fut:                               # no perder la cuota de fútbol
+        resto = [medidas[i] for i in orden[cantidad:] if medidas[i]["futbol"]]
+        for n in resto[:min_fut]:
+            cand = [x for x in elegidas if not x["futbol"]]
+            if cand:
+                elegidas[elegidas.index(cand[-1])] = n
+    return elegidas
+
+
 def tanda_actual():
-    h = datetime.now(timezone.utc).hour  # Paraguay = UTC-3
-    return "manana" if h < 14 else ("tarde" if h < 21 else "noche")
+    h = datetime.now(ZoneInfo("America/Asuncion")).hour
+    return "manana" if h < 12 else ("tarde" if h < 18 else "noche")
 
 
 def main():
@@ -69,7 +116,8 @@ def main():
     except Exception as e:
         leidas = []
         print("   ! no pude leer 'lo más leído':", e)
-    elegidas = ia.elegir(todas, tend, a.cantidad, leidas)
+    candidatas = ia.elegir(todas, tend, min(a.cantidad * 3, 9), leidas)
+    elegidas = elegir_con_fotos(candidatas, todas, a.cantidad)
     print("Elegidas:")
     for n in elegidas:
         print(f"  - {'[F] ' if n['futbol'] else ''}{n['fuente']}: {n['titulo']}  -> {n.get('motivo', '')}")
@@ -88,7 +136,7 @@ def main():
             g = ia.guion(n, ctx, tanda, n["futbol"])
             palabras, dur = voz.sintetizar(g["guion"], n["futbol"], os.path.join(tmp, "voz.mp3"))
             fotos, resumen_fotos = imagenes.buscar(n["url"], g, os.path.join(tmp, "img"), 9, ia,
-                                                   noticias.relacionadas(n, todas))
+                                                   n.get("_rel") or relacionadas_de(n, todas))
             n["motivo"] = (n.get("motivo", "") + f" | fotos: {resumen_fotos}").strip(" |")
             out = os.path.join(salida, f"{tanda}_{i:02d}.mp4")
             try:
