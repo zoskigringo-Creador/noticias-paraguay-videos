@@ -237,8 +237,6 @@ ESTRUCTURA (obligatoria):
 4. UN DETALLE que casi nadie nota o un giro (solo si sale del texto).
 5. CIERRE (hacelo "en bucle"): la última frase tiene que poder pegarse con el gancho y hacer que se vuelva a ver (retomá una palabra o idea del gancho). Una pregunta directa para que comenten ("¿Y vos qué pensás?", "¿Te afecta?", "¿Quién gana el clásico?") + pedido corto de que NOS SIGAN ("seguinos para no perderte nada"). Es TikTok/Instagram: NUNCA digas "unite", "sumate" ni "canal"; decí siempre "seguinos".
 
-FECHAS: hoy es {datetime.now(ZoneInfo("America/Asuncion")).strftime("%d/%m/%Y")}. No cites fechas absolutas del pasado ("el 8 de diciembre"): decí "hace una semana", "el lunes", "ayer", "hoy". Que todo suene a lo que pasa AHORA.
-
 ESTILO:
 - Español paraguayo natural y cercano; voseo ("vos", "tenés", "mirá", "fijate") sin exagerar, sin lunfardo argentino.
 - Frases MUY cortas (6-14 palabras). Mezclá frases cortas con alguna un poco más larga para dar ritmo. Usá comas y puntos para marcar las pausas.
