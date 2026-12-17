@@ -15,6 +15,7 @@ from config import GEMINI_MODEL, MIN_FUTBOL_PROPORCION
 _MODELOS = []   # modelos a probar, en orden
 _MALOS = set()
 ROIS = {}         # ruta de foto -> hasta 2 regiones de detalle [x0,y0,x1,y1] (0-1) para armar otros planos
+SUJETO_OK = set()  # fotos que la visión juzgó compatibles con el protagonista de la noticia
 FOCOS = {}        # ruta de foto -> posición horizontal del sujeto (0-1), según la visión
 _TEMP = set()      # modelos saturados (503/429) que se descansan un rato
 
@@ -302,12 +303,31 @@ Devolvé SOLO JSON con las mismas claves: {{"titulo": "...", "guion": "...", "po
     return d
 
 
-def curar_imagenes(titulo, guion, candidatas):
+def protagonista(titulo):
+    """Si el titular trata de UNA persona concreta con nombre, devuelve {"nombre", "quien"}; si no, {}."""
+    try:
+        r = _gemini(f"""Titular: {titulo}
+Si el titular trata principalmente de UNA persona concreta con nombre propio (jugador, técnico, político, artista, etc.), respondé
+{{"nombre": "nombre y apellido", "quien": "qué es (ej: futbolista hombre de Olimpia)"}}. Si no, {{"nombre": ""}}. Solo JSON.""")
+        if isinstance(r, dict) and str(r.get("nombre", "")).strip():
+            return {"nombre": str(r["nombre"]).strip(), "quien": str(r.get("quien", "")).strip()}
+    except Exception as e:
+        print("   ! protagonista:", e)
+    return {}
+
+
+def curar_imagenes(titulo, guion, candidatas, sujeto=None):
     """Visión de Gemini: de las fotos candidatas [(ruta, miniatura_bytes)], devuelve los índices que sirven para
     ilustrar la noticia, en el orden en que mejor acompañan el relato. Si la visión falla devuelve None."""
     if not candidatas:
         return []
     import base64
+    bloque_sujeto, campo_sujeto = "", ""
+    if sujeto:
+        bloque_sujeto = (f'La noticia trata de {sujeto["nombre"]} ({sujeto.get("quien", "")}). Para cada imagen que sirve indicá "es_sujeto": true si por el contexto '
+                         f'(sexo, rol, camiseta, escena) podría mostrar a esa persona, y false si muestra a otra persona o a otro tema (por ejemplo un familiar, un paisaje o una escena sin relación). '
+                         f'No identifiques a nadie por su cara: juzgá solo por el contexto visible.\n')
+        campo_sujeto = ', "es_sujeto": true'
     partes = [{"text": f"""Noticia: {titulo}
 Relato del video: {guion}
 
@@ -316,10 +336,10 @@ SIRVE si muestra el tema, el lugar, las personas, el equipo/club, la institució
 (por ejemplo, una foto de un partido o de hinchas para una noticia de fútbol; operarios reparando tendido eléctrico para una noticia de la ANDE).
 NO SIRVE si es un logo, una publicidad, una captura de texto o un comunicado, una infografía ilegible, una foto de otro tema o sin relación
 (una ciudad cualquiera cuando se habla de un club), una imagen muy borrosa, desenfocada o de baja calidad, una captura de pantalla de televisión (con zócalos, barras de texto, logos de canal, pantalla dividida o gráficos encima), o si tiene una marca de agua de otro medio muy grande.
-Luego ordená las que sirven según el orden en que mejor acompañan el relato (de la más representativa a la menos).
+{bloque_sujeto}Luego ordená las que sirven según el orden en que mejor acompañan el relato (de la más representativa a la menos).
 Además, para cada imagen que sirve, indicá "fx": la posición horizontal del sujeto principal (0.0 = borde izquierdo, 0.5 = centro, 1.0 = borde derecho), para poder recortarla en vertical sin cortar lo importante.
 Además, para cada imagen que sirve, indicá en "roi" hasta 2 recuadros [x0,y0,x1,y1] (valores de 0 a 1) de detalles con valor periodístico que se puedan mostrar como un plano más cercano (una cara, un objeto clave, un cartel legible, la acción principal). Cada recuadro debe cubrir entre el 30 % y el 60 % de la imagen y no cortar al sujeto. Si no hay detalles buenos, [].
-Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve": true, "fx": 0.5, "roi": [[0.1,0.1,0.6,0.7]]}}], "orden": [indices que sirven, en orden]}}"""}]
+Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve": true, "fx": 0.5, "roi": [[0.1,0.1,0.6,0.7]]{campo_sujeto}}}], "orden": [indices que sirven, en orden]}}"""}]
     for i, (_, jpg) in enumerate(candidatas):
         partes.append({"text": f"Imagen {i}:"})
         partes.append({"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpg).decode()}})
@@ -339,7 +359,9 @@ Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve
                     ROIS[candidatas[a["i"]][0]] = rr
             except Exception:
                 pass
-            print(f"      img {a.get('i')}: {'OK ' if a.get('sirve') else 'NO '} {str(a.get('ve', ''))[:80]}")
+            if sujeto and a.get("sirve") and a.get("es_sujeto") and 0 <= a.get("i", -1) < len(candidatas):
+                SUJETO_OK.add(candidatas[a["i"]][0])
+            print(f"      img {a.get('i')}: {'OK ' if a.get('sirve') else 'NO '}{'(protagonista) ' if sujeto and a.get('es_sujeto') else ''} {str(a.get('ve', ''))[:80]}")
         out = []
         for i in res.get("orden", res.get("validas", [])):
             if isinstance(i, int) and 0 <= i < len(candidatas) and i not in out:

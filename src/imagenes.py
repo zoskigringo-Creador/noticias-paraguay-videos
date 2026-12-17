@@ -268,11 +268,12 @@ def commons(consultas, carpeta, cantidad, inicio=0):
     return rutas
 
 
-def _curar(titulo, guion, rutas, ia):
+def _curar(titulo, guion, rutas, ia, sujeto=None):
     """Quita las fotos que no tienen que ver con la noticia. Si la visión no responde, deja todas."""
     if not rutas:
         return []
-    ok = ia.curar_imagenes(titulo, guion, [(r, _miniatura(r)) for r in rutas])
+    items = [(r, _miniatura(r)) for r in rutas]
+    ok = ia.curar_imagenes(titulo, guion, items, sujeto=sujeto) if sujeto else ia.curar_imagenes(titulo, guion, items)
     if ok is None:                         # la visión no respondió: solo pasan las fotos grandes (nada de arriesgar borrosas)
         grandes = [r for r in rutas if _area(r) >= 1280 * 720]
         print(f"   ! visión sin respuesta: me quedo solo con {len(grandes)} fotos grandes de {len(rutas)}")
@@ -316,7 +317,13 @@ def buscar(url_nota, g, carpeta, cantidad, ia, relacionadas=()):
     Devuelve (fotos válidas, resumen de dónde salieron)."""
     titulo, guion = g["titulo"], g["guion"]
     fuentes = {}
-    validas = _curar(titulo, guion, de_la_nota(url_nota, carpeta, maximo=8), ia)
+    try:
+        sujeto = ia.protagonista(titulo)
+    except Exception:
+        sujeto = {}
+    if sujeto:
+        print(f"   protagonista: {sujeto['nombre']} ({sujeto.get('quien', '')})")
+    validas = _curar(titulo, guion, de_la_nota(url_nota, carpeta, maximo=8), ia, sujeto)
     fuentes["nota"] = len(validas)
     print(f"   fotos de la nota válidas: {len(validas)}  (descartes por tamaño/descarga: {RECHAZOS or 'ninguno'})")
     if True:   # siempre se miran las notas de otros diarios sobre el mismo hecho: se queda la mejor foto de todas
@@ -324,10 +331,29 @@ def buscar(url_nota, g, carpeta, cantidad, ia, relacionadas=()):
         print(f"   notas relacionadas de otros diarios: {len(relacionadas)}")
         for k, u in enumerate(relacionadas):
             extra += de_la_nota(u, carpeta, maximo=3, inicio=100 + k * 10)
-        extra = _curar(titulo, guion, extra, ia)
+        extra = _curar(titulo, guion, extra, ia, sujeto)
         fuentes["relacionadas"] = len(extra)
         print(f"   fotos de notas relacionadas válidas: {len(extra)}")
         validas += extra
+    if sujeto and not any(r in ia.SUJETO_OK for r in validas):
+        # ninguna foto muestra al protagonista: se busca por su nombre en otros diarios y en Wikimedia Commons
+        print(f"   ninguna foto del protagonista: busco a {sujeto['nombre']} en otros diarios y Commons")
+        mas = []
+        try:
+            for k, u in enumerate(noticias.google_noticias(sujeto["nombre"], url_nota, maximo=4)):
+                mas += de_la_nota(u, carpeta, maximo=3, inicio=200 + k * 10)
+        except Exception as e:
+            print("   ! búsqueda por nombre:", e)
+        try:
+            mas += commons([sujeto["nombre"]], carpeta, 3, inicio=300)
+        except Exception as e:
+            print("   ! commons por nombre:", e)
+        validas += _curar(titulo, guion, mas, ia, sujeto)
+        if not any(r in ia.SUJETO_OK for r in validas):
+            print("   ! no hay ninguna foto del protagonista: se descarta esta noticia")
+            validas = []
+        else:
+            validas = [r for r in validas if r in ia.SUJETO_OK] + [r for r in validas if r not in ia.SUJETO_OK]
     validas = _ordenar_por_calidad(validas)
     if not validas:
         validas = [_tarjeta(os.path.join(carpeta, f"tarjeta{i}.jpg"), i) for i in range(2)]
