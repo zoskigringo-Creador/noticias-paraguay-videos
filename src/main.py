@@ -165,7 +165,8 @@ def main():
             print(f"   video listo: {out} ({render.duracion(out):.1f}s)")
             json.dump(g, open(os.path.join(salida, f"{tanda}_{i:02d}.json"), "w"), ensure_ascii=False, indent=1)
             if not a.sin_telegram:
-                telegram.enviar_video(out, g["titulo"], g.get("descripcion", ""), g.get("hashtags", []), n["url"], n.get("motivo", ""), ruta_portada)
+                telegram.enviar_video(out, g["titulo"], g.get("descripcion", ""), g.get("hashtags", []), n["url"], n.get("motivo", ""), ruta_portada,
+                                      g.get("texto_tiktok", ""), g.get("texto_instagram", ""))
             hist.append(n["url"])
             ok += 1
         except Exception:

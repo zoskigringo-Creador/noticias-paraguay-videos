@@ -58,7 +58,7 @@ def _medidas(ruta):
         return 1080, 1920, 0
 
 
-def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url, motivo="", portada=None):
+def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url, motivo="", portada=None, texto_tiktok="", texto_instagram=""):
     chat = chat_id()
     ancho, alto, dur = _medidas(ruta)
     with open(ruta, "rb") as f:
@@ -80,8 +80,12 @@ def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url, motivo="", por
     with open(ruta, "rb") as f:   # el original sin recomprimir, para publicar en Full HD
         _api("sendDocument", data={"chat_id": chat, "caption": "Archivo original Full HD 1080x1920 (el que tenés que subir a TikTok/Reels)"},
              files={"document": (os.path.basename(ruta), f)})
+    tt = texto_tiktok or f"{descripcion}\n{' '.join(hashtags[:5])}"
+    ig = texto_instagram or f"{descripcion}\n\n{' '.join(hashtags)}"
+    _api("sendMessage", data={"chat_id": chat, "text": ("TIKTOK (copiar y pegar):\n\n" + tt)[:4000]})
+    _api("sendMessage", data={"chat_id": chat, "text": ("INSTAGRAM (copiar y pegar):\n\n" + ig)[:4000]})
     radar = f"\n\nRadar: {motivo}" if motivo else ""
-    texto = (f"{titulo}\n\n{descripcion}\n\n{' '.join(hashtags)}\n\n(Nota original, solo para vos, NO publicar: {fuente_url}){radar}")
+    texto = f"(Solo para vos, NO publicar) Nota original: {fuente_url}{radar}"
     _api("sendMessage", data={"chat_id": chat, "text": texto[:4000], "disable_web_page_preview": "true"})
     return True
 

@@ -256,16 +256,20 @@ También devolvé:
 - "imagenes": 4 búsquedas de stock en INGLÉS, de 3-5 palabras y MUY específicas del hecho (no genéricas). Ej: "construction workers power line repair", no "city".
 - "hashtags": 7 hashtags (con #), mezcla de #Paraguay y del tema.
 - "descripcion": 1-2 frases para el pie del post, con una pregunta; sin nombrar medios.
+- "texto_tiktok": descripción para TikTok: UNA línea corta con gancho (máx. 90 caracteres) + 4 o 5 hashtags (#Paraguay y del tema, sin #fyp genéricos en exceso). Sin nombrar medios.
+- "texto_instagram": descripción para Reels: 2 líneas cortas (gancho + pregunta para comentar), una línea en blanco y 8 a 10 hashtags (#Paraguay, #Noticias y del tema). Sin nombrar medios.
 
 - "datos": hasta 2 cifras CLAVE que aparezcan textualmente en la noticia (cantidad de personas, montos, porcentajes, temperaturas, resultados). Cada una: {{"valor": "1.691 mm", "etiqueta": "LLUVIA ACUMULADA EN EL AÑO", "dicho_como": "mil seiscientos noventa y uno milímetros"}}. "valor" corto (máx. 12 caracteres), "etiqueta" en mayúsculas de máx. 4 palabras, y "dicho_como" = las palabras EXACTAS de tu guion en las que se dice esa cifra (copiadas tal cual, 2 a 6 palabras). Si la noticia no trae cifras, []. NUNCA inventes una cifra.
 - "lugar": la ciudad paraguaya principal de la noticia si hay una (ej: "Asunción", "Ciudad del Este", "Encarnación"), o "" si no hay.
 - "portada": un titular de portada que enganche, MUY corto (máximo 7 palabras, sin punto final), con número, conflicto, urgencia o pregunta cuando sea posible. Mismo rigor que el resto: nada falso ni exagerado.
-Respondé SOLO JSON con las claves: titulo, guion, entidades, imagenes, hashtags, descripcion, datos, lugar, portada."""
+Respondé SOLO JSON con las claves: titulo, guion, entidades, imagenes, hashtags, descripcion, texto_tiktok, texto_instagram, datos, lugar, portada."""
     d = _gemini(prompt)
     d["guion"] = _sin_medios(re.sub(r"\s+", " ", d["guion"]).strip())
     d = _corregir(d)
     d["titulo"] = _sin_medios(d.get("titulo", noticia["titulo"]), False)[:70]
     d["descripcion"] = _sin_medios(d.get("descripcion", ""), False)
+    for k in ("texto_tiktok", "texto_instagram"):
+        d[k] = _sin_medios(str(d.get(k) or ""), False)
     return d
 
 
