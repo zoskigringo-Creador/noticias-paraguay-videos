@@ -18,6 +18,7 @@ import ia
 import imagenes
 import noticias
 import render
+import feedback
 import telegram
 import voz
 
@@ -102,6 +103,16 @@ def main():
     if not a.sin_telegram:
         telegram.verificar()
         telegram.chat_id()
+
+    if not a.sin_telegram and not a.solo:
+        try:
+            malos = feedback.leer_malos()
+            if malos:
+                extra = min(len(malos), 4)
+                a.cantidad += extra
+                telegram.enviar_texto(f"Anoté {len(malos)} video(s) que marcaste como malos. En esta tanda hago {extra} de reemplazo.")
+        except Exception as e:
+            print("   ! no pude leer tus avisos de Telegram:", e)
 
     hist = cargar_hist()
     todas = [n for n in noticias.solo_del_dia(noticias.recolectar()) if n["url"] not in hist or a.solo]
