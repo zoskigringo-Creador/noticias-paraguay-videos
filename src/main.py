@@ -3,6 +3,7 @@ import argparse
 from zoneinfo import ZoneInfo
 import json
 import os
+import re
 import shutil
 import sys
 import traceback
@@ -125,6 +126,18 @@ def main():
         pals = _plano(a.solo).split()
         buscadas = [n for n in recolectadas if all(p in _plano(n["titulo"]) for p in pals)]   # sin tildes y aunque ya no sea "del día"
         todas = buscadas
+    if a.solo and not buscadas:
+        # ya no está en las portadas: se busca en Google Noticias (o se usa el enlace si pegaste uno)
+        urls = [a.solo] if a.solo.startswith("http") else noticias.google_noticias(a.solo, "", maximo=3)
+        for u in urls:
+            html = noticias._get(u) or ""
+            m = re.search(r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)', html) or re.search(r"<title>([^<]+)", html)
+            if m:
+                tit = re.sub(r"\s+", " ", m.group(1)).strip()
+                buscadas = [{"titulo": tit, "url": u, "fuente": u.split("/")[2].replace("www.", ""), "futbol": noticias.es_futbol(tit, u)}]
+                print(f"   encontrada en Google Noticias: {tit} ({u})")
+                break
+        todas = list(buscadas)
     if a.solo:
         print(f"--solo '{a.solo}': {len(buscadas)} noticia(s) encontradas")
         for b in buscadas[:1]:
