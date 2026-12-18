@@ -87,8 +87,12 @@ def _vertical(src, ini, dur, salida, w, h):
                    check=True, capture_output=True)
 
 
+CUADROS_OK = []      # cuadros aprobados por la visión del último clip (sirven como fotos si la nota no tiene ninguna)
+
+
 def buscar(url_nota, titulo, guion, carpeta, ia, imagenes):
     """Devuelve la ruta de un clip vertical aprobado por la visión, o None. Nunca rompe el video: ante cualquier problema, None."""
+    del CUADROS_OK[:]
     os.makedirs(carpeta, exist_ok=True)
     try:
         urls = videos_de_la_nota(url_nota)
@@ -134,6 +138,7 @@ def buscar(url_nota, titulo, guion, carpeta, ia, imagenes):
             if d < MIN_SEG:
                 print(f"   clip: tramo aprobado muy corto ({d:.1f}s)")
                 continue
+            CUADROS_OK.extend(cuadros[i][1] for i in sorted(set(ok)))
             salida = os.path.join(carpeta, "clip0.mp4")
             _vertical(crudo, ini, d, salida, w, h)
             print(f"   clip aprobado: {d:.1f}s desde {ini:.1f}s de {u[:70]}")

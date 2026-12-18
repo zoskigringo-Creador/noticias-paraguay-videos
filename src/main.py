@@ -196,10 +196,17 @@ def main():
             except Exception as e:
                 clip = None
                 print("   ! clips:", e)
+            sin_reales = all(os.path.basename(f).startswith("tarjeta") for f in fotos)
+            if sin_reales and clip and len(clips.CUADROS_OK) >= 3:
+                # la nota no trae fotos pero sí un video aprobado: sus cuadros aprobados hacen de fotos
+                paso = max(1, len(clips.CUADROS_OK) // 6)
+                fotos = clips.CUADROS_OK[::paso][:6]
+                resumen_fotos = f"{len(fotos)} cuadros del video de la nota"
+                sin_reales = False
             if clip:
                 fotos = fotos[:1] + [clip] + fotos[1:]
                 resumen_fotos += ", 1 clip de video"
-            if all(os.path.basename(f).startswith("tarjeta") for f in fotos):
+            if sin_reales:
                 print("   ! sin fotos reales: descarto esta noticia y paso a la siguiente (no se hace video de colores vacíos)")
                 continue
             n["motivo"] = (n.get("motivo", "") + f" | fotos: {resumen_fotos}").strip(" |")
