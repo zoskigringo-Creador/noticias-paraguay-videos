@@ -181,7 +181,7 @@ def _unir_con_transiciones(segs, tr, salida):
           "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", "-r", str(FPS), salida])
 
 
-def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=6.5, tarjetas=(), outro=None):
+def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=6.5, tarjetas=(), outro=None, marca_agua=True):
     """`tarjetas`: [(png, t_ini, t_fin)] tarjetas de dato sobre el video, sincronizadas con la voz.
     `outro`: mp4 de cierre con el logo (solo al final, sin subtítulos ni marca de agua)."""
     os.makedirs(carpeta_tmp, exist_ok=True)
@@ -224,7 +224,7 @@ def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=
     filtros, ult, k = [], "[0:v]", 3
     filtros.append(f"{ult}[1:v]overlay=0:0:enable='lt(t,{fin_cont:.2f})'[a0]")
     ult = "[a0]"
-    if os.path.exists(marca):      # marca de agua del canal, discreta, arriba a la izquierda
+    if marca_agua and os.path.exists(marca):      # marca de agua del canal, discreta, arriba a la izquierda
         entradas += ["-i", marca]
         filtros.append(f"{ult}[{k}:v]overlay=x=44:y=64:format=auto:enable='lt(t,{fin_cont:.2f})'[a{k}]")
         ult, k = f"[a{k}]", k + 1
