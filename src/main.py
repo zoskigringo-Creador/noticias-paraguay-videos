@@ -103,6 +103,26 @@ def marcar_tanda(tanda):
     json.dump(d, open(TANDAS, "w"))
 
 
+EVITAR = os.path.join(RAIZ, "data", "evitar.json")
+
+
+def evitar_temas(noticias):
+    """Saca de la elección los temas que el editor pidió pausar (data/evitar.json: {"hasta": "AAAA-MM-DD", "palabras": [...]})."""
+    try:
+        d = json.load(open(EVITAR))
+    except Exception:
+        return noticias
+    hoy = datetime.now(ZoneInfo("America/Asuncion")).strftime("%Y-%m-%d")
+    if hoy > d.get("hasta", "0000-00-00"):
+        return noticias
+    pal = [p.lower() for p in d.get("palabras", [])]
+    ok = [n for n in noticias if not any(p in n["titulo"].lower() for p in pal)]
+    if len(ok) >= 5:
+        print(f"Temas en pausa hasta {d['hasta']}: quito {len(noticias) - len(ok)} noticias ({', '.join(pal[:4])}...)")
+        return ok
+    return noticias
+
+
 def tanda_actual():
     h = datetime.now(ZoneInfo("America/Asuncion")).hour
     return "manana" if h < 10 else ("mediodia" if h < 15 else ("tarde" if h < 19 else "noche"))
@@ -182,7 +202,7 @@ def main():
         print("   ! no pude leer 'lo más leído':", e)
     if a.solo and a.correccion:
         buscadas[0]["correccion"] = a.correccion
-    candidatas = buscadas[:1] if a.solo else ia.elegir(todas, tend, min(a.cantidad * 3, 9), leidas)
+    candidatas = buscadas[:1] if a.solo else ia.elegir(evitar_temas(todas), tend, min(a.cantidad * 3, 9), leidas)
     elegidas, reserva = elegir_con_fotos(candidatas, todas, a.cantidad)
     cola = elegidas + reserva          # si una noticia se queda sin fotos reales, entra la siguiente
     print("Elegidas:")
