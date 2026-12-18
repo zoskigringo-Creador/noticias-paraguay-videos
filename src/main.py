@@ -187,6 +187,8 @@ def main():
             ctx = noticias.leer_articulo(n["url"])
             g = ia.guion(n, ctx, tanda, n["futbol"])
             palabras, dur = voz.sintetizar(g["guion"], n["futbol"], os.path.join(tmp, "voz.mp3"))
+            if dur < 14:                                   # un audio de pocos segundos es un audio cortado: no se publica
+                raise RuntimeError(f"audio demasiado corto ({dur:.1f}s) para el guion de {len(g['guion'].split())} palabras")
             fotos, resumen_fotos = imagenes.buscar(n["url"], g, os.path.join(tmp, "img"), 9, ia,
                                                    relacionadas_de(n, todas))
             try:

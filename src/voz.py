@@ -107,6 +107,10 @@ def _gemini_tts(texto, voz, futbol, wav):
                         rate = int(m.group(1))
                     if len(pcm) < rate * 2:   # menos de 1 s: algo salió mal
                         raise ValueError("audio vacío")
+                    seg = len(pcm) / (rate * 2)
+                    minimo = max(3.0, 0.5 * len(texto.split()) / 2.8)     # ~2,8 palabras/s; menos de la mitad = audio cortado
+                    if seg < minimo:
+                        raise ValueError(f"audio cortado: {seg:.1f}s para {len(texto.split())} palabras (mínimo {minimo:.1f}s)")
                     _pcm_a_wav(pcm, wav, rate)
                     return True
                 except Exception as e:
@@ -134,7 +138,7 @@ def _recortar_y_ajustar(wav, mp3):
                "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.1,areverse")
     limpio = wav + ".trim.wav"
     _ffmpeg(["-i", wav, "-af", recorte, limpio])          # dos pasos: encadenar todo junto cuelga loudnorm
-    _ffmpeg(["-i", limpio, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "libmp3lame", "-b:a", "160k", mp3])
+    _ffmpeg(["-i", limpio, "-af", "adelay=250:all=1,loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "libmp3lame", "-b:a", "160k", mp3])   # 0,25 s de aire antes de la primera palabra
     os.remove(limpio)
     dur = duracion(mp3)
     if dur > SEGUNDOS_MAX - 0.5:
