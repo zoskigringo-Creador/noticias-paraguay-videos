@@ -116,9 +116,16 @@ def main():
             print("   ! no pude leer tus avisos de Telegram:", e)
 
     hist = cargar_hist()
-    todas = [n for n in noticias.solo_del_dia(noticias.recolectar()) if n["url"] not in hist or a.solo]
+    recolectadas = noticias.recolectar()
+    todas = [n for n in noticias.solo_del_dia(recolectadas) if n["url"] not in hist or a.solo]
     if a.solo:
-        buscadas = [n for n in todas if a.solo.lower() in n["titulo"].lower()]
+        import unicodedata
+        def _plano(t):
+            return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
+        pals = _plano(a.solo).split()
+        buscadas = [n for n in recolectadas if all(p in _plano(n["titulo"]) for p in pals)]   # sin tildes y aunque ya no sea "del día"
+        todas = buscadas
+    if a.solo:
         print(f"--solo '{a.solo}': {len(buscadas)} noticia(s) encontradas")
         for b in buscadas[:1]:
             try:
