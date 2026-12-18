@@ -5,7 +5,6 @@
   "temporal",
   "lluvia",
   "llueve",
-  "inunda",
   "crecida",
   "creciente",
   "anegad",
@@ -18,6 +17,13 @@
   "pronóstico",
   "calor extremo",
   "ola de calor",
-  "sequía"
+  "sequía",
+  "inund",
+  "evacu",
+  "refugios",
+  "bolsas de arena",
+  "desborde",
+  "el niño",
+  "temporada de lluvias"
  ]
 }
