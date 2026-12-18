@@ -86,6 +86,23 @@ def elegir_con_fotos(candidatas, todas, cantidad):
     return elegidas, reserva
 
 
+TANDAS = os.path.join(RAIZ, "data", "tandas.json")
+
+
+def marcar_tanda(tanda):
+    """Anota que esta tanda ya salió hoy: los disparos de respaldo del cron la saltean."""
+    hoy = datetime.now(ZoneInfo("America/Asuncion")).strftime("%Y-%m-%d")
+    try:
+        d = json.load(open(TANDAS))
+    except Exception:
+        d = {}
+    d = {k: v for k, v in d.items() if k >= hoy}
+    d.setdefault(hoy, [])
+    if tanda not in d[hoy]:
+        d[hoy].append(tanda)
+    json.dump(d, open(TANDAS, "w"))
+
+
 def tanda_actual():
     h = datetime.now(ZoneInfo("America/Asuncion")).hour
     return "manana" if h < 10 else ("mediodia" if h < 15 else ("tarde" if h < 19 else "noche"))
@@ -255,6 +272,8 @@ def main():
             telegram.enviar_texto(f"Tanda de {tanda}: {ok} de {a.cantidad} videos listos.")
         except Exception as e:
             print("   ! no pude enviar el resumen:", e)
+    if ok > 0 and not a.solo and not a.sin_telegram:
+        marcar_tanda(tanda)
     if ok == 0:
         sys.exit(1)
 

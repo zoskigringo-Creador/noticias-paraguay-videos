@@ -2,11 +2,28 @@ name: Videos de noticias
 
 on:
   schedule:
-    # Hora de Paraguay = UTC-3  ->  08:00, 11:00, 17:00 y 20:00
-    - cron: "0 11 * * *"
-    - cron: "0 14 * * *"
-    - cron: "0 20 * * *"
-    - cron: "0 23 * * *"
+    # Hora de Paraguay = UTC-3. GitHub a veces no dispara o atrasa los cron, por eso cada tanda tiene
+    # varios disparos de respaldo: el primero que corre la genera y los demás se saltean solos.
+    # Mañana 08:00 -> 11:05, 11:35, 12:05, 13:05 UTC
+    - cron: "5 11 * * *"
+    - cron: "35 11 * * *"
+    - cron: "5 12 * * *"
+    - cron: "5 13 * * *"
+    # Mediodía 11:00 -> 14:05, 14:35, 15:05, 16:05
+    - cron: "5 14 * * *"
+    - cron: "35 14 * * *"
+    - cron: "5 15 * * *"
+    - cron: "5 16 * * *"
+    # Tarde 17:00 -> 20:05, 20:35, 21:05, 22:05
+    - cron: "5 20 * * *"
+    - cron: "35 20 * * *"
+    - cron: "5 21 * * *"
+    - cron: "5 22 * * *"
+    # Noche 20:00 -> 23:05, 23:35, 00:05, 01:05
+    - cron: "5 23 * * *"
+    - cron: "35 23 * * *"
+    - cron: "5 0 * * *"
+    - cron: "5 1 * * *"
   workflow_dispatch:
     inputs:
       cantidad:
@@ -25,6 +42,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: noticias
+  cancel-in-progress: false
+
 jobs:
   generar:
     runs-on: ubuntu-latest
@@ -32,23 +53,48 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Ver si esta tanda ya salió (solo disparos programados)
+        id: chk
+        env:
+          EVENTO: ${{ github.event_name }}
+          CRON: ${{ github.event.schedule }}
+        run: |
+          SKIP=false; SLOT=""
+          if [ "$EVENTO" = "schedule" ]; then
+            case "$CRON" in
+              "5 11 * * *"|"35 11 * * *"|"5 12 * * *"|"5 13 * * *") SLOT=manana;;
+              "5 14 * * *"|"35 14 * * *"|"5 15 * * *"|"5 16 * * *") SLOT=mediodia;;
+              "5 20 * * *"|"35 20 * * *"|"5 21 * * *"|"5 22 * * *") SLOT=tarde;;
+              *) SLOT=noche;;
+            esac
+            HOY=$(TZ=America/Asuncion date +%F)
+            if [ -f data/tandas.json ] && python3 -c "import json,sys; d=json.load(open('data/tandas.json')); sys.exit(0 if '$SLOT' in d.get('$HOY',[]) else 1)"; then SKIP=true; fi
+          fi
+          echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
+          echo "slot=$SLOT" >> "$GITHUB_OUTPUT"
+          echo "tanda=$SLOT skip=$SKIP"
+
       - uses: actions/setup-python@v5
+        if: steps.chk.outputs.skip != 'true'
         with:
           python-version: "3.12"
           cache: pip
 
       - name: Cache del modelo de voz
+        if: steps.chk.outputs.skip != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
           key: whisper-small
       - name: Instalar dependencias
+        if: steps.chk.outputs.skip != 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
           pip install -r requirements.txt
 
       - name: Generar videos y enviarlos a Telegram
+        if: steps.chk.outputs.skip != 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
@@ -56,7 +102,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           CANTIDAD: ${{ github.event.inputs.cantidad || '4' }}
-          TANDA: ${{ github.event.inputs.tanda }}
+          TANDA: ${{ github.event.inputs.tanda || steps.chk.outputs.slot }}
           SOLO: ${{ github.event.inputs.solo }}
           CORRECCION: ${{ github.event.inputs.correccion }}
         run: |
@@ -66,7 +112,7 @@ jobs:
           python src/main.py $ARGS
 
       - name: Guardar copia de los videos (3 días)
-        if: always()
+        if: always() && steps.chk.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: videos
@@ -75,13 +121,13 @@ jobs:
           if-no-files-found: ignore
 
       - name: Recordar noticias ya usadas
-        if: always()
+        if: always() && steps.chk.outputs.skip != 'true'
         run: |
           git config user.name "bot-noticias"
           git config user.email "bot@users.noreply.github.com"
-          git add data/publicadas.json data/feedback.json data/chat_id.txt 2>/dev/null || git add data/publicadas.json
+          git add data/publicadas.json data/feedback.json data/tandas.json data/chat_id.txt 2>/dev/null || git add data/publicadas.json
           git diff --cached --quiet || {
             git commit -m "historial de noticias"
-            git pull --rebase -X theirs -q || { git checkout --theirs data/publicadas.json data/feedback.json; git add data/publicadas.json data/feedback.json; GIT_EDITOR=true git rebase --continue; }
+            git pull --rebase -X theirs -q || { git checkout --theirs data/publicadas.json data/feedback.json data/tandas.json; git add data/publicadas.json data/feedback.json data/tandas.json; GIT_EDITOR=true git rebase --continue; }
             git push
           }
