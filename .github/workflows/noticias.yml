@@ -15,6 +15,9 @@ on:
       solo:
         description: "Rehacer solo la noticia que contenga este texto en el título (vacío = normal)"
         default: ""
+      correccion:
+        description: "Con 'solo': indicación para el guion (ej: no es rulitos, es peinado libro)"
+        default: ""
       tanda:
         description: "manana / mediodia / tarde / noche (vacío = automático)"
         default: ""
@@ -55,10 +58,11 @@ jobs:
           CANTIDAD: ${{ github.event.inputs.cantidad || '4' }}
           TANDA: ${{ github.event.inputs.tanda }}
           SOLO: ${{ github.event.inputs.solo }}
+          CORRECCION: ${{ github.event.inputs.correccion }}
         run: |
           ARGS="--cantidad $CANTIDAD"
           if [ -n "$TANDA" ]; then ARGS="$ARGS --tanda $TANDA"; fi
-          if [ -n "$SOLO" ]; then python src/main.py $ARGS --solo "$SOLO"; exit $?; fi
+          if [ -n "$SOLO" ]; then python src/main.py $ARGS --solo "$SOLO" --correccion "$CORRECCION"; exit $?; fi
           python src/main.py $ARGS
 
       - name: Guardar copia de los videos (3 días)

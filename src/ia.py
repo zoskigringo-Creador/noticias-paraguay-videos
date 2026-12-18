@@ -237,6 +237,7 @@ def guion(noticia, contexto, tanda, es_futbol):
 Escribí el guion de UN video de {largo} sobre esta noticia. Se lo va a leer una voz en off, así que tiene que sonar a una persona CONTANDO ALGO A UN AMIGO, no a un locutor leyendo un diario.
 
 TITULAR (solo referencia, no lo copies): {noticia['titulo']}
+{('CORRECCIÓN DEL EDITOR (obligatoria, tiene prioridad sobre el texto): ' + noticia['correccion']) if noticia.get('correccion') else ''}
 TEXTO DE REFERENCIA (usalo solo para entender los hechos):
 {contexto or '(sin texto; basate solo en el titular y no inventes datos)'}
 

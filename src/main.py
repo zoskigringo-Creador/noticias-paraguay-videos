@@ -95,6 +95,7 @@ def main():
     ap.add_argument("--tanda", default=None, choices=["manana", "mediodia", "tarde", "noche"])
     ap.add_argument("--cantidad", type=int, default=config.CANTIDAD_POR_TANDA)
     ap.add_argument("--sin-telegram", action="store_true")
+    ap.add_argument("--correccion", default="", help="indicación del editor para el guion de la noticia rehecha (con --solo)")
     ap.add_argument("--solo", default="", help="rehacer solo la noticia cuyo título contenga este texto (ignora el historial)")
     a = ap.parse_args()
     tanda = a.tanda or tanda_actual()
@@ -142,6 +143,8 @@ def main():
     except Exception as e:
         leidas = []
         print("   ! no pude leer 'lo más leído':", e)
+    if a.solo and a.correccion:
+        buscadas[0]["correccion"] = a.correccion
     candidatas = buscadas[:1] if a.solo else ia.elegir(todas, tend, min(a.cantidad * 3, 9), leidas)
     elegidas, reserva = elegir_con_fotos(candidatas, todas, a.cantidad)
     cola = elegidas + reserva          # si una noticia se queda sin fotos reales, entra la siguiente
