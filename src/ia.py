@@ -246,13 +246,14 @@ ESTRUCTURA (obligatoria):
 2. QUÉ PASÓ: lo central en 2-3 frases cortas, con el dato más fuerte.
 3. POR QUÉ TE IMPORTA: qué cambia para la gente, para el hincha, para el bolsillo. Esto es lo que engancha.
 4. UN DETALLE que casi nadie nota o un giro (solo si sale del texto).
-5. CIERRE (hacelo "en bucle"): la última frase tiene que poder pegarse con el gancho y hacer que se vuelva a ver (retomá una palabra o idea del gancho). Una pregunta directa para que comenten ("¿Y vos qué pensás?", "¿Te afecta?", "¿Quién gana el clásico?") + pedido corto de que NOS SIGAN ("seguinos para no perderte nada"). Es TikTok/Instagram: NUNCA digas "unite", "sumate" ni "canal"; decí siempre "seguinos".
+5. CIERRE: dos frases y nada más. Primero una pregunta directa sobre el tema para que comenten ("¿Y vos qué pensás?", "¿Te afecta?", "¿Quién gana el clásico?"); podés retomar una palabra del gancho DENTRO de esa pregunta. Última frase del video, siempre: pedido corto de que NOS SIGAN ("seguinos para no perderte nada"). Después de "seguinos" NO se dice nada más: ni un dato, ni un resumen, ni repetir la noticia. Es TikTok/Instagram: NUNCA digas "unite", "sumate" ni "canal"; decí siempre "seguinos".
 
 ESTILO:
 - Español paraguayo natural y cercano; voseo ("vos", "tenés", "mirá", "fijate") sin exagerar, sin lunfardo argentino.
 - Frases MUY cortas (6-14 palabras). Mezclá frases cortas con alguna un poco más larga para dar ritmo. Usá comas y puntos para marcar las pausas.
 - Palabras de todos los días. Cero lenguaje de comunicado oficial ni de diario ("se informó", "cabe destacar", "en ese contexto").
-- Podés usar expresiones suaves como "ojo", "y acá viene lo bueno", "ahora bien", pero no más de dos.
+- Podés usar conectores neutros como "ojo", "ahora bien", "fijate", pero no más de dos.
+- El tono acompaña la noticia: NUNCA digas "lo mejor es que", "lo bueno es que", "y acá viene lo bueno" ni calificativos positivos cuando el hecho es malo, polémico, triste o ridículo (accidentes, inundaciones, protestas, escándalos, heridos). Si hay un giro, presentalo con "ojo" o "ahora bien".
 {"- Es de FÚTBOL: tono de relator apasionado pero respetuoso, con emoción en los goles, resultados y polémicas." if es_futbol else ""}
 
 REGLAS OBLIGATORIAS:
@@ -279,6 +280,12 @@ Respondé SOLO JSON con las claves: titulo, guion, entidades, imagenes, hashtags
     d = _gemini(prompt)
     d["guion"] = _sin_medios(re.sub(r"\s+", " ", d["guion"]).strip())
     d["guion"] = re.sub(r"(?i)\b(un[ií]te|sum[aá]te|suscrib[ií]te)( ahora)? (a|al|en el) (nuestro )?canal\b", "seguinos", d["guion"])
+    d["guion"] = re.sub(r"(?i)\b(y )?lo (mejor|bueno)( de todo)? es que\b", "y ojo, que", d["guion"])
+    frases = re.split(r"(?<=[.!?])\s+", d["guion"])
+    for i, f in enumerate(frases):                        # "seguinos" es siempre lo último: después no se repite nada de la noticia
+        if re.search(r"(?i)\bseguinos\b", f) and i < len(frases) - 1:
+            d["guion"] = " ".join(frases[: i + 1])
+            break
     d = _corregir(d)
     d["titulo"] = _sin_medios(d.get("titulo", noticia["titulo"]), False)[:70]
     d["descripcion"] = _sin_medios(d.get("descripcion", ""), False)
