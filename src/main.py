@@ -125,7 +125,7 @@ def main():
             return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
         pals = _plano(a.solo).split()
         buscadas = [n for n in recolectadas if all(p in _plano(n["titulo"]) for p in pals)]   # sin tildes y aunque ya no sea "del día"
-        todas = buscadas
+        todas += [b for b in buscadas if b not in todas]       # el resto de las noticias de hoy sigue sirviendo para buscar el mismo hecho en otros diarios
     if a.solo and not buscadas:
         # ya no está en las portadas: se busca en Google Noticias (o se usa el enlace si pegaste uno)
         urls = [a.solo] if a.solo.startswith("http") else noticias.google_noticias(a.solo, "", maximo=3)
@@ -137,7 +137,7 @@ def main():
                 buscadas = [{"titulo": tit, "url": u, "fuente": u.split("/")[2].replace("www.", ""), "futbol": noticias.es_futbol(tit, u)}]
                 print(f"   encontrada en Google Noticias: {tit} ({u})")
                 break
-        todas = list(buscadas)
+        todas += [b for b in buscadas if b not in todas]
     if a.solo:
         print(f"--solo '{a.solo}': {len(buscadas)} noticia(s) encontradas")
         for b in buscadas[:1]:
