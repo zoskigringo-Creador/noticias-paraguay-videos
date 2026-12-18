@@ -123,6 +123,17 @@ def evitar_temas(noticias):
     return noticias
 
 
+def previas_de(hist, n=60):
+    """Lo ya enviado, como texto: la parte legible de cada URL (el título casi siempre va en ella)."""
+    out = []
+    for u in hist[-n:]:
+        slug = [x for x in u.rstrip("/").split("/") if x][-1] if u else ""
+        slug = slug.rsplit(".", 1)[0].replace("-", " ").replace("_", " ")
+        if len(slug.split()) >= 3:
+            out.append(slug)
+    return out
+
+
 def tanda_actual():
     h = datetime.now(ZoneInfo("America/Asuncion")).hour
     return "manana" if h < 10 else ("mediodia" if h < 15 else ("tarde" if h < 19 else "noche"))
@@ -202,7 +213,7 @@ def main():
         print("   ! no pude leer 'lo más leído':", e)
     if a.solo and a.correccion:
         buscadas[0]["correccion"] = a.correccion
-    candidatas = buscadas[:1] if a.solo else ia.elegir(evitar_temas(todas), tend, min(a.cantidad * 3, 9), leidas)
+    candidatas = buscadas[:1] if a.solo else ia.elegir(ia.filtrar_repetidas(evitar_temas(todas), previas_de(hist)), tend, min(a.cantidad * 3, 9), leidas)
     elegidas, reserva = elegir_con_fotos(candidatas, todas, a.cantidad)
     cola = elegidas + reserva          # si una noticia se queda sin fotos reales, entra la siguiente
     print("Elegidas:")

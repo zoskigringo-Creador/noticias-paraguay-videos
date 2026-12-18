@@ -208,6 +208,46 @@ def _sin_medios(txt, por_frases=True):
     return re.sub(r"\s{2,}", " ", re.sub(r"\s+([,.;:!?])", r"\1", txt)).strip()
 
 
+def _tokens(t):
+    t = re.sub(r"[^a-záéíóúñü0-9 ]", " ", t.lower())
+    return {w for w in t.split() if len(w) > 3}
+
+
+def filtrar_repetidas(noticias, previas):
+    """Quita las noticias que cuentan un hecho que YA se publicó (aunque sea de otro diario). `previas`: títulos/slug de lo ya enviado."""
+    if not previas or not noticias:
+        return noticias
+    prev_tok = [_tokens(p) for p in previas]
+    # 1) parecido de palabras (barato y seguro): casi el mismo titular
+    quedan = []
+    for n in noticias:
+        tk = _tokens(n["titulo"])
+        sim = max((len(tk & pt) / max(1, min(len(tk), len(pt))) for pt in prev_tok), default=0)
+        if sim < 0.6:
+            quedan.append(n)
+    # 2) Gemini: mismo hecho dicho con otras palabras
+    lista_n = "\n".join(f"{i}. {n['titulo']}" for i, n in enumerate(quedan[:150]))
+    lista_p = "\n".join(f"- {p}" for p in previas)
+    try:
+        r = _gemini(f"""Ya enviamos estos videos (títulos o parte de la URL):
+{lista_p}
+
+Candidatas nuevas:
+{lista_n}
+
+Devolvé los números de las candidatas que cuentan el MISMO hecho que alguno de los ya enviados (mismo suceso, anuncio, partido o persona en el mismo
+momento, aunque cambien las palabras o el diario). Un tema parecido pero un hecho distinto NO cuenta. Si ninguna, lista vacía.
+Respondé SOLO JSON: {{"repetidas": [..]}}""")
+        rep = {int(i) for i in (r.get("repetidas") or []) if str(i).lstrip("-").isdigit()}
+    except Exception as e:
+        print("   ! repetidas (Gemini):", e)
+        rep = set()
+    fuera = [quedan[i]["titulo"] for i in sorted(rep) if 0 <= i < len(quedan)]
+    for t in fuera:
+        print("   repetida (mismo hecho ya enviado):", t[:90])
+    return [n for i, n in enumerate(quedan) if i not in rep]
+
+
 def misma_noticia(noticia, todas, maximo=5):
     """URLs de notas de otros diarios (de las que ya leímos hoy) que cuentan EL MISMO hecho."""
     otras = [n for n in _intercalar([x for x in todas if x["url"] != noticia["url"]], 200)]
