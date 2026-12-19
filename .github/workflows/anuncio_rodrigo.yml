@@ -28,7 +28,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          VOZ_GEMINI: Puck
+          VOZ_GEMINI: Algenib
         run: python tools/anuncio_rodrigo.py
       - uses: actions/upload-artifact@v4
         if: always()

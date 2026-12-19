@@ -14,7 +14,7 @@ GUION = ("¿Cansado del mismo corte de mierda? Sí, ya sé, ya sé... se te nota
          "Buscalo en TikTok: roy uno tres nueve cuatro. "
          "Y dale, que el espejo te lo va a agradecer.")
 
-voz.ESTILO = ("Leé este texto como un locutor de publicidad paraguayo, joven, burlón y canchero: tono de cargada amistosa "
+voz.ESTILO = ("Leé este texto como un locutor de publicidad paraguayo, hombre adulto, de voz grave, ronca y bien masculina, burlón y canchero: tono de cargada amistosa "
               "entre amigos, con picardía en la pregunta inicial y una pausa corta después de ella, energía alta, ritmo ágil, "
               "y un cierre entusiasta y convincente. Nada monótono ni robótico. Texto:\n\n")
 
