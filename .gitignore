@@ -6,3 +6,4 @@ tmp/
 !assets/outro.mp4
 !assets/outro_sfx.wav
 !aportes/*.mp4
+!anuncios/**/*.mp4
