@@ -1,0 +1,12 @@
+{
+ "titulo": "Temporal: la noche que se inundó todo",
+ "tipo": "noticia",
+ "contexto": "Hechos confirmados por ABC Color el sábado 19 de diciembre de 2026: el temporal volvió a golpear gran parte del país entre la noche del viernes 18 y la madrugada del sábado 19 de diciembre y se cobró la vida de otros tres hombres. Según el conteo de ABC, el temporal dejó hasta ahora 21 fallecidos en 11 días. Entre las víctimas hubo personas que murieron al caerles un árbol encima (en un barrio de Asunción y en la avenida Semidei) y una persona que se electrocutó al intentar recuperar pertenencias de su casa inundada en el Bañado Sur. El río Paraguay llegó este sábado a 8,07 metros en Asunción y subió 37 centímetros en 24 horas, según la ANNP (lectura de las 07:00). Las imágenes del video son grabaciones de vecinos hechas durante el temporal (una camioneta hundida en una calle inundada con personas arriba de un camión, el interior de un colectivo con agua adentro, calles convertidas en ríos). NO se conoce el lugar exacto de cada imagen: no nombres barrios ni calles al describirlas. Tono: serio, de servicio, sin dramatizar de más ni dar consejos médicos.",
+ "creditos": "Videos de vecinos: @alejandramartinez2959 y @matias_benittez (TikTok) y otros usuarios.",
+ "clips": [
+  {"archivo": "1_camion.mp4", "inicio": 0, "peso": 11},
+  {"archivo": "2_colectivo.mp4", "inicio": 0, "peso": 7},
+  {"archivo": "3_calle.mp4", "inicio": 0, "peso": 11},
+  {"archivo": "4_lluvia.mp4", "inicio": 2, "peso": 9}
+ ]
+}
