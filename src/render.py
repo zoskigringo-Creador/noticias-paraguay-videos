@@ -197,8 +197,8 @@ def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=
     n_tot = n_foto + len(clips_)
     por_img = ((dur_fotos + TR * (n_tot - 1) - dur_clips) / n_foto) if n_foto else 0
     secuencia = fotos_[:n_foto]
-    if clips_:                                   # el clip entra después de la primera foto
-        secuencia = secuencia[:1] + clips_ + secuencia[1:]
+    if clips_:                                   # el primer clip abre el video
+        secuencia = clips_[:1] + secuencia[:1] + clips_[1:] + secuencia[1:]    # el movimiento abre el video (gancho visual)
     segs = []
     for i, img in enumerate(secuencia):
         if img.endswith(".mp4"):

@@ -160,6 +160,7 @@ def main():
     ap.add_argument("--cantidad", type=int, default=config.CANTIDAD_POR_TANDA)
     ap.add_argument("--sin-telegram", action="store_true")
     ap.add_argument("--correccion", default="", help="indicación del editor para el guion de la noticia rehecha (con --solo)")
+    ap.add_argument("--aportes", default="", help="videos propios del editor (carpeta aportes/, separados por coma) que abren el video; con --solo")
     ap.add_argument("--solo", default="", help="rehacer solo la noticia cuyo título contenga este texto (ignora el historial)")
     a = ap.parse_args()
     tanda = a.tanda or tanda_actual()
@@ -269,6 +270,20 @@ def main():
             if clip:
                 fotos = fotos[:1] + [clip] + fotos[1:]
                 resumen_fotos += ", 1 clip de video"
+            if a.aportes:                                   # videos del editor: abren el video; su marca/usuario original queda a la vista
+                import clips as _c
+                propios = []
+                for k, nom in enumerate([x.strip() for x in a.aportes.split(",") if x.strip()]):
+                    src = os.path.join(RAIZ, "aportes", nom if nom.endswith(".mp4") else nom + ".mp4")
+                    if os.path.exists(src):
+                        w, h, d = _c._info(src)
+                        dst = os.path.join(tmp, f"clip_propio{k}.mp4")
+                        _c._vertical(src, 0.0, min(7.0, d - 0.1), dst, w, h)
+                        propios.append(dst)
+                if propios:
+                    fotos = propios + [f for f in fotos if f not in propios]
+                    resumen_fotos += f", {len(propios)} video(s) del editor"
+                    sin_reales = False
             reales = [f for f in fotos if not os.path.basename(f).startswith("tarjeta")]
             if not sin_reales and len(reales) < 4 and not n["futbol"]:
                 try:                                        # material de apoyo: clips de stock SOLO si la escena es genérica

@@ -32,6 +32,9 @@ on:
       solo:
         description: "Rehacer solo la noticia que contenga este texto en el título (vacío = normal)"
         default: ""
+      aportes:
+        description: "Con 'solo': videos propios de la carpeta aportes/ (separados por coma) que abren el video"
+        default: ""
       correccion:
         description: "Con 'solo': indicación para el guion (ej: no es rulitos, es peinado libro)"
         default: ""
@@ -105,10 +108,11 @@ jobs:
           TANDA: ${{ github.event.inputs.tanda || steps.chk.outputs.slot }}
           SOLO: ${{ github.event.inputs.solo }}
           CORRECCION: ${{ github.event.inputs.correccion }}
+          APORTES: ${{ github.event.inputs.aportes }}
         run: |
           ARGS="--cantidad $CANTIDAD"
           if [ -n "$TANDA" ]; then ARGS="$ARGS --tanda $TANDA"; fi
-          if [ -n "$SOLO" ]; then python src/main.py $ARGS --solo "$SOLO" --correccion "$CORRECCION"; exit $?; fi
+          if [ -n "$SOLO" ]; then python src/main.py $ARGS --solo "$SOLO" --correccion "$CORRECCION" --aportes "$APORTES"; exit $?; fi
           python src/main.py $ARGS
 
       - name: Guardar copia de los videos (3 días)

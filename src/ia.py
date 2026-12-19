@@ -298,7 +298,7 @@ TEXTO DE REFERENCIA (usalo solo para entender los hechos):
 {contexto or '(sin texto; basate solo en el titular y no inventes datos)'}
 
 ESTRUCTURA (obligatoria):
-1. GANCHO (máx. 10 palabras, lo que se dice en los primeros 3 segundos): arrancá por el dato o la escena MÁS fuerte de la noticia, concreto y verdadero (una cifra, un nombre, una consecuencia), o una pregunta que toca el bolsillo/la vida diaria. Cumplí en el desarrollo lo que prometés acá. Nada de "Hola", "Atención" ni "Última hora".
+1. GANCHO (máx. 8 palabras; es lo único que decide si se quedan: la gente se va a los 3-5 segundos). Primera frase = el momento más fuerte de la noticia, ya empezada la acción, sin introducción: una cifra, un nombre propio, una consecuencia o una imagen concreta ("Un camión quedó hundido hasta el techo."; "Siete muertos en una sola noche."). Tiene que dejar una pregunta abierta que se cierra más adelante (por qué, quién, cuánto) y cumplirse en el desarrollo. Nada de "Hola", "Atención", "Última hora", "¿Sabías que?" ni contexto previo. Si el hecho es un golpe, el gancho es el golpe.
 2. QUÉ PASÓ: lo central en 2-3 frases cortas, con el dato más fuerte.
 3. POR QUÉ TE IMPORTA: qué cambia para la gente, para el hincha, para el bolsillo. Esto es lo que engancha.
 4. UN DETALLE que casi nadie nota o un giro (solo si sale del texto).
