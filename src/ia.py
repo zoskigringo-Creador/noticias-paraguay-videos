@@ -128,13 +128,21 @@ def _intercalar(noticias, maximo):
     return out
 
 
+def _hace(n):
+    f = n.get("fecha")
+    if not f:
+        return ""
+    h = (datetime.now(ZoneInfo("UTC")) - f).total_seconds() / 3600
+    return f" [hace {max(0, round(h))}h]"
+
+
 def elegir(noticias, tendencias, cantidad, mas_leidas=None, ya_enviadas=None):
     """Radar de consumo: elige las `cantidad` noticias con más potencial según lo que el país consume hoy."""
     min_fut = max(1, round(cantidad * MIN_FUTBOL_PROPORCION))
     leidas = set(mas_leidas or [])
     lista = _intercalar(noticias, 150)
     ya_txt = ("\nYa enviado hoy:\n" + "\n".join("- " + t for t in ya_enviadas[-14:])) if ya_enviadas else ""
-    texto = "\n".join(f"{i}. [{n['fuente']}]{' [FUTBOL]' if n['futbol'] else ''}{' [MAS LEIDA]' if n['url'].split('?')[0] in leidas else ''} {n['titulo']}"
+    texto = "\n".join(f"{i}. [{n['fuente']}]{' [FUTBOL]' if n['futbol'] else ''}{' [MAS LEIDA]' if n['url'].split('?')[0] in leidas else ''}{_hace(n)} {n['titulo']}"
                       for i, n in enumerate(lista))
     prompt = f"""Sos analista de audiencia y editor de un canal de noticias de Paraguay para TikTok/Reels/Shorts.
 Tu trabajo: elegir las {cantidad} noticias de hoy con MÁS potencial de ser vistas, compartidas y comentadas en Paraguay.
@@ -143,6 +151,7 @@ Tu trabajo: elegir las {cantidad} noticias de hoy con MÁS potencial de ser vist
 
 Pistas de HOY:
 - Búsquedas en tendencia en Paraguay (Google Trends, con volumen): {', '.join(tendencias[:20]) or 'sin datos'}
+- FRESCURA: cada nota trae [hace Nh]. Queremos PAN CALIENTE: priorizá lo publicado en las últimas 6 horas y lo que sea "último momento"; una nota de más de 18 horas solo entra si es muy fuerte y sigue vigente.
 - Las marcadas [MAS LEIDA] están en el bloque de lo más leído de un diario; las que varios diarios cubren a la vez también son fuertes.
 
 Puntuá mentalmente cada noticia de 1 a 10 por: (a) coincide con una tendencia o con lo más leído, (b) afecta el bolsillo o la vida diaria, (c) emoción o curiosidad (orgullo, indignación, sorpresa), (d) se entiende y se cuenta bien en 50 segundos, (e) se puede ilustrar con fotos que existen (hechos concretos, lugares, personas, equipos).
@@ -429,6 +438,23 @@ Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve
     except Exception as e:
         print("   ! no pude revisar las imágenes con visión:", e)
         return None
+
+
+def broll(titulo, guion):
+    """¿Sirven clips de stock genéricos para ilustrar esta noticia? Solo si la escena es genérica (comida, lugares, mercado, tecnología, naturaleza,
+    gente trabajando), NUNCA si trata de una persona, un equipo, un partido o un hecho puntual identificable."""
+    try:
+        r = _gemini(f"""Noticia: {titulo}
+Relato: {guion}
+¿Se puede ilustrar con videos de stock genéricos sin mentir ni confundir (por ejemplo: comida, un mercado, una ruta, turismo, tecnología, naturaleza, gente trabajando)?
+Respondé aplica=false si trata de una persona concreta, un equipo, un partido, un político, un accidente o un suceso puntual que el stock no puede mostrar.
+Si aplica, dame 4 búsquedas en INGLÉS de 2-4 palabras, sin nombres propios, de escenas que encajen de verdad.
+Respondé SOLO JSON: {{"aplica": true/false, "consultas": ["..."]}}""")
+        if r.get("aplica") is True:
+            return [q for q in r.get("consultas", []) if isinstance(q, str)][:4]
+    except Exception as e:
+        print("   ! broll:", e)
+    return []
 
 
 def consultas_stock(titulo, guion):

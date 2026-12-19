@@ -73,7 +73,7 @@ def elegir_con_fotos(candidatas, todas, cantidad):
     shutil.rmtree(base, ignore_errors=True)
     for n in medidas:
         print(f"  fotos disponibles ({n['n_fotos']}): {n['titulo'][:70]}")
-    orden = sorted(range(len(medidas)), key=lambda i: (medidas[i]["n_fotos"] < 3, i))    # con material primero, respetando el radar
+    orden = sorted(range(len(medidas)), key=lambda i: (medidas[i]["n_fotos"] < 2, medidas[i]["n_fotos"] < 3, i))    # con material primero, respetando el radar
     elegidas = [medidas[i] for i in orden[:cantidad]]
     min_fut = max(1, round(cantidad * config.MIN_FUTBOL_PROPORCION))
     if sum(1 for n in elegidas if n["futbol"]) < min_fut:                               # no perder la cuota de fútbol
@@ -269,6 +269,21 @@ def main():
             if clip:
                 fotos = fotos[:1] + [clip] + fotos[1:]
                 resumen_fotos += ", 1 clip de video"
+            reales = [f for f in fotos if not os.path.basename(f).startswith("tarjeta")]
+            if not sin_reales and len(reales) < 4 and not n["futbol"]:
+                try:                                        # material de apoyo: clips de stock SOLO si la escena es genérica
+                    qs = ia.broll(g["titulo"], g["guion"])
+                    extra = clips.stock(qs, os.path.join(tmp, "stock"), 2) if qs else []
+                    if extra:
+                        fotos = fotos[:2] + extra[:1] + fotos[2:] + extra[1:]
+                        resumen_fotos += f", {len(extra)} clip(s) de stock"
+                        reales = reales + extra
+                except Exception as e:
+                    print("   ! clips de stock:", e)
+            quedan = len(cola) - i
+            if not sin_reales and len(reales) < 3 and quedan > 0:
+                print(f"   ! solo {len(reales)} imágenes/clips: video pobre, paso a la siguiente noticia")
+                continue
             if sin_reales:
                 print("   ! sin fotos reales: descarto esta noticia y paso a la siguiente (no se hace video de colores vacíos)")
                 continue

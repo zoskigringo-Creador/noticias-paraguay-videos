@@ -146,3 +146,50 @@ def buscar(url_nota, titulo, guion, carpeta, ia, imagenes):
         except Exception as e:
             print("   ! clip:", type(e).__name__, str(e)[:160])
     return None
+
+
+def stock(consultas, carpeta, cantidad=2, dur=5.0):
+    """Clips de stock (Pixabay o Pexels, gratis) para ilustrar la ESCENA cuando la nota casi no trae material. Devuelve rutas mp4 verticales sin audio."""
+    kpix, kpex = os.getenv("PIXABAY_API_KEY", "").strip(), os.getenv("PEXELS_API_KEY", "").strip()
+    os.makedirs(carpeta, exist_ok=True)
+    salidas, usados = [], set()
+    for q in consultas:
+        if len(salidas) >= cantidad or not (kpix or kpex):
+            break
+        cand = []                      # (id, url del mp4)
+        try:
+            if kpix:
+                r = requests.get("https://pixabay.com/api/videos/", params={"key": kpix, "q": q, "per_page": 8, "safesearch": "true"}, timeout=25)
+                for h in r.json().get("hits", []):
+                    v = h["videos"].get("medium") or h["videos"].get("small") or {}
+                    if v.get("url") and 4 <= h.get("duration", 0) <= 60:
+                        cand.append((f"px{h['id']}", v["url"]))
+            else:
+                r = requests.get("https://api.pexels.com/videos/search", headers={"Authorization": kpex},
+                                 params={"query": q, "per_page": 8, "orientation": "portrait"}, timeout=25)
+                for h in r.json().get("videos", []):
+                    fs = [f for f in h.get("video_files", []) if f.get("file_type") == "video/mp4" and 540 <= (f.get("width") or 0) <= 1280]
+                    if fs and 4 <= h.get("duration", 0) <= 60:
+                        cand.append((f"pe{h['id']}", fs[0]["link"]))
+        except Exception as e:
+            print("   ! stock video (búsqueda):", type(e).__name__, str(e)[:100])
+            continue
+        for idv, u in cand:
+            if idv in usados or len(salidas) >= cantidad:
+                continue
+            usados.add(idv)
+            crudo = os.path.join(carpeta, f"stock_{idv}.mp4")
+            try:
+                r = requests.get(u, timeout=60, headers=noticias.UA)
+                if r.status_code != 200:
+                    continue
+                open(crudo, "wb").write(r.content)
+                w, h, d = _info(crudo)
+                ini = max(0.0, min(1.0, d - dur - 0.2))
+                salida = os.path.join(carpeta, f"clip_stock{len(salidas)}.mp4")
+                _vertical(crudo, ini, min(dur, d - ini - 0.1), salida, w, h)
+                print(f"   clip de stock: {q!r} ({dur:.0f}s)")
+                salidas.append(salida)
+            except Exception as e:
+                print("   ! stock video:", type(e).__name__, str(e)[:100])
+    return salidas
