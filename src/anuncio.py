@@ -41,12 +41,21 @@ def main(carpeta):
         os.makedirs(os.path.join(RAIZ, "salida"), exist_ok=True)
         out = os.path.join(RAIZ, "salida", os.path.basename(carpeta.rstrip("/")) + ".mp4")
         listas = []
+        noticia = cfg.get("estilo") == "noticia"
+        if noticia:                                   # videos propios: se cortan a lo que dura la voz, sin su audio
+            import clips
+            for i, f in enumerate(sorted(glob.glob(os.path.join(carpeta, "*.mp4")))):
+                w, h, d = clips._info(f)
+                dst = os.path.join(tmp, f"clip{i}.mp4")
+                clips._vertical(f, 0.0, min(d - 0.1, dur + 0.4), dst, w, h)
+                listas.append(dst)
         for i, f in enumerate(fotos):
             d = os.path.join(tmp, f"foto{i}.jpg")
             preparar(f, d)
             listas.append(d)
         render.render(os.path.join(tmp, "voz.mp3"), palabras, listas, cfg["titulo"], out,
-                      os.path.join(tmp, "w"), marca_agua=False)
+                      os.path.join(tmp, "w"), marca_agua=noticia,
+                      outro=(os.path.join(RAIZ, "assets", "outro.mp4") if noticia else None))
         print(f"   anuncio listo: {out} ({render.duracion(out):.1f}s, {len(fotos)} fotos)")
         telegram.enviar_video(out, cfg["titulo"], cfg["descripcion"], cfg["hashtags"], cfg.get("instagram", ""), "", None,
                               cfg["descripcion"] + "\n" + " ".join(cfg["hashtags"]),
