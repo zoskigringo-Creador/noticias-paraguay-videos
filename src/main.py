@@ -123,9 +123,24 @@ def evitar_temas(noticias):
     return noticias
 
 
+TITULOS = os.path.join(RAIZ, "data", "titulos.json")
+
+
+def anotar_titulo(titulo):
+    try:
+        t = json.load(open(TITULOS))
+    except Exception:
+        t = []
+    t.append(titulo)
+    json.dump(t[-80:], open(TITULOS, "w"), ensure_ascii=False)
+
+
 def previas_de(hist, n=60):
     """Lo ya enviado, como texto: la parte legible de cada URL (el título casi siempre va en ella)."""
-    out = []
+    try:
+        out = list(json.load(open(TITULOS)))
+    except Exception:
+        out = []
     for u in hist[-n:]:
         slug = [x for x in u.rstrip("/").split("/") if x][-1] if u else ""
         slug = slug.rsplit(".", 1)[0].replace("-", " ").replace("_", " ")
@@ -284,6 +299,7 @@ def main():
                     print("   ! portada:", e)
             print(f"   video listo: {out} ({render.duracion(out):.1f}s)")
             json.dump(g, open(os.path.join(salida, f"{tanda}_{i:02d}.json"), "w"), ensure_ascii=False, indent=1)
+            anotar_titulo(n["titulo"])
             hist.append(n["url"])          # se anota ya: si Telegram falla después, esta noticia NO se repite
             guardar_hist(hist)
             if not a.sin_telegram:

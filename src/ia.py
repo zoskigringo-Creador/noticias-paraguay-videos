@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 import os
 import random
 import re
+import unicodedata
 import time
 
 import requests
@@ -209,7 +210,9 @@ def _sin_medios(txt, por_frases=True):
 
 
 def _tokens(t):
-    t = re.sub(r"[^a-záéíóúñü0-9 ]", " ", t.lower())
+    t = unicodedata.normalize("NFD", t.lower())
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    t = re.sub(r"[^a-z0-9 ]", " ", t)
     return {w for w in t.split() if len(w) > 3}
 
 
@@ -235,8 +238,8 @@ def filtrar_repetidas(noticias, previas):
 Candidatas nuevas:
 {lista_n}
 
-Devolvé los números de las candidatas que cuentan el MISMO hecho que alguno de los ya enviados (mismo suceso, anuncio, partido o persona en el mismo
-momento, aunque cambien las palabras o el diario). Un tema parecido pero un hecho distinto NO cuenta. Si ninguna, lista vacía.
+Devolvé los números de las candidatas que cuentan el MISMO hecho que alguno de los ya enviados (mismo suceso, anuncio, partido, o la misma persona hablando del mismo tema o entrevista, aunque cambien las palabras o el diario).
+Un tema parecido pero un hecho distinto NO cuenta. Si ninguna, lista vacía.
 Respondé SOLO JSON: {{"repetidas": [..]}}""")
         rep = {int(i) for i in (r.get("repetidas") or []) if str(i).lstrip("-").isdigit()}
     except Exception as e:
