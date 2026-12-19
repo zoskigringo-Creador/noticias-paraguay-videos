@@ -57,7 +57,14 @@ def main(carpeta):
                       os.path.join(tmp, "w"), marca_agua=noticia,
                       outro=(os.path.join(RAIZ, "assets", "outro.mp4") if noticia else None))
         print(f"   anuncio listo: {out} ({render.duracion(out):.1f}s, {len(fotos)} fotos)")
-        telegram.enviar_video(out, cfg["titulo"], cfg["descripcion"], cfg["hashtags"], cfg.get("instagram", ""), "", None,
+        ruta_portada = None
+        if noticia and listas:                         # portada: un cuadro del video propio con el título encima
+            import subprocess, portada
+            cuadro = os.path.join(tmp, "cuadro.jpg")
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(cfg.get("portada_t", 3)), "-i", listas[0],
+                            "-frames:v", "1", "-q:v", "2", cuadro], check=True)
+            ruta_portada = portada.crear(cuadro, cfg["titulo"], os.path.join(RAIZ, "salida", "portada.jpg"))
+        telegram.enviar_video(out, cfg["titulo"], cfg["descripcion"], cfg["hashtags"], cfg.get("instagram", ""), "", ruta_portada,
                               cfg["descripcion"] + "\n" + " ".join(cfg["hashtags"]),
                               cfg["descripcion"] + "\n\n" + " ".join(cfg["hashtags"]) + "\n" + cfg.get("instagram", ""))
     finally:
