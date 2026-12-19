@@ -28,7 +28,7 @@ on:
     inputs:
       cantidad:
         description: "Cuántos videos generar"
-        default: "3"
+        default: "5"
       solo:
         description: "Rehacer solo la noticia que contenga este texto en el título (vacío = normal)"
         default: ""
@@ -104,7 +104,7 @@ jobs:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          CANTIDAD: ${{ github.event.inputs.cantidad || '4' }}
+          CANTIDAD: ${{ github.event.inputs.cantidad || '5' }}
           TANDA: ${{ github.event.inputs.tanda || steps.chk.outputs.slot }}
           SOLO: ${{ github.event.inputs.solo }}
           CORRECCION: ${{ github.event.inputs.correccion }}

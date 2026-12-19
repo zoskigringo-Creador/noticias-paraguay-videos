@@ -112,7 +112,8 @@ PERFIL_CONSUMO = """Qué consume el público paraguayo (según Google Trends/Yea
 - Lo que toca el bolsillo y la vida diaria: ANDE/cortes de luz, agua, combustibles, dólar, precios de la canasta, salarios, IPS, impuestos, tarifas, remesas.
 - WhatsApp, Facebook, Instagram y la IA son de lo más usado/buscado: tecnología cotidiana, estafas y fraudes digitales, nuevas reglas de redes para menores.
 - Curiosidades, virales, farándula local, orgullo nacional ('Paraguay hizo historia'), historias humanas.
-- Política y seguridad interesan, pero con tono respetuoso y solo cuando afectan a la gente (nada de morbo ni tragedias con víctimas)."""
+- Emergencias en curso (temporal, crecida, alertas) y buenas noticias con gente real (solidaridad, ayuda, orgullo paraguayo) son lo que más seguidores nos trajo.
+- Política y seguridad interesan, pero con tono respetuoso y solo cuando afectan a la gente (nada de morbo)."""
 
 
 def _intercalar(noticias, maximo):
@@ -139,6 +140,8 @@ def _hace(n):
 def elegir(noticias, tendencias, cantidad, mas_leidas=None, ya_enviadas=None):
     """Radar de consumo: elige las `cantidad` noticias con más potencial según lo que el país consume hoy."""
     min_fut = max(1, round(cantidad * MIN_FUTBOL_PROPORCION))
+    min_pos = max(2, round(cantidad * 0.4))        # al menos 2 historias positivas por tanda (de 5: 2)
+    max_fut = max(1, min(2, cantidad // 3 + 1))     # fútbol: tope de 2 por tanda
     leidas = set(mas_leidas or [])
     lista = _intercalar(noticias, 150)
     ya_txt = ("\nYa enviado hoy:\n" + "\n".join("- " + t for t in ya_enviadas[-14:])) if ya_enviadas else ""
@@ -156,12 +159,13 @@ Pistas de HOY:
 
 Puntuá mentalmente cada noticia de 1 a 10 por: (a) coincide con una tendencia o con lo más leído, (b) afecta el bolsillo o la vida diaria, (c) emoción o curiosidad (orgullo, indignación, sorpresa), (d) se entiende y se cuenta bien en 50 segundos, (e) se puede ilustrar con fotos que existen (hechos concretos, lugares, personas, equipos).
 Reglas:
-- Al menos {min_fut} deben ser de fútbol (las marcadas [FUTBOL]) si hay suficientes buenas.
-- VARIEDAD OBLIGATORIA (el público ya está saturado de desgracias y fútbol): en cada bloque de 4 noticias consecutivas de tu lista (1-4, 5-8, 9-12): como máximo 1 de clima/servicios públicos/desastres y como máximo 1 de fútbol (2 solo si no hay otras buenas).
-- En cada bloque de 4 al menos 1 debe ser una noticia POSITIVA que anime: gastronomía y comida, orgullo paraguayo, cultura y música, turismo, emprendedores e historias de superación, tecnología, salud y bienestar, ciencia, mascotas o animales, curiosidades, economía que mejora, entretenimiento y espectáculos.
-- Completá el resto repartiendo ámbitos distintos (política, economía de bolsillo, sociedad, educación, deporte no futbolero, viral o curioso). Nunca dos del mismo ámbito o de la misma institución.
+- LO QUE MÁS FUNCIONÓ EN NUESTRAS CUENTAS (datos reales de TikTok e Instagram de @nandunoticias.py): (1) emergencias en curso con imágenes reales (temporal, inundación, alertas, balance de afectados y evacuados): traen la mayoría de los seguidores nuevos; (2) historias humanas y solidarias (alguien ayuda, un gesto que conmueve, un rescate, orgullo paraguayo): son las que más retención tienen; (3) lo que no funcionó: ofertas y descuentos, trámites de aguinaldo, inauguraciones de locales y fútbol de rutina.
+- DISTRIBUCIÓN OBLIGATORIA dentro de tu lista de {cantidad} (de ellas saldrán los 5 videos de la tanda, así que respetá estas proporciones): al menos {min_pos} noticias POSITIVAS con gente real (solidaridad, ayuda, superación, rescate de animales, orgullo paraguayo, cultura, emprendedores, un logro, una buena noticia); como máximo 1 de economía, ofertas, descuentos, aguinaldo, inauguraciones o promociones de empresas, y solo si es muy fuerte; como máximo {max_fut} de fútbol.
+- EMERGENCIAS: mientras haya una emergencia en curso (temporal, crecida del río, alerta meteorológica), incluí 1 o 2 de lo más fuerte y reciente, contadas con respeto y con datos oficiales (alertas, evacuados, ayuda, cortes de servicio); evitá solo el morbo y las imágenes de víctimas.
+- FÚTBOL: solo lo que mueve de verdad al hincha: goles y resultados de clásicos, la Albirroja, un fichaje grande, un paraguayo que triunfa afuera. Descartá el fútbol de rutina (inhibiciones, sorteos de fase previa, fechas de partidos, rumores de fichajes menores).
+- Completá el resto repartiendo ámbitos distintos (sociedad, curiosidades, mascotas y animales, salud y bienestar, tecnología, entretenimiento, deporte no futbolero, política que afecta a la gente). Nunca dos del mismo ámbito o de la misma institución.
 - No repitas el tema ni la institución de lo ya enviado hoy, ni siquiera con un hecho distinto (por ejemplo, otra nota más de ANDE, de una crecida o del mismo jugador).{ya_txt}
-- Evitá tragedias graves con víctimas, morbo, contenido sexual o muy sensible, y duplicados (si varias fuentes tratan lo mismo, elegí una sola vez).
+- Evitá tragedias con morbo, contenido sexual o muy sensible, y duplicados (si varias fuentes tratan lo mismo, elegí una sola vez).
 - Evitá notas de opinión, notas de archivo y noticias internacionales sin conexión con Paraguay.
 
 Noticias:
@@ -298,13 +302,15 @@ TEXTO DE REFERENCIA (usalo solo para entender los hechos):
 {contexto or '(sin texto; basate solo en el titular y no inventes datos)'}
 
 ESTRUCTURA (obligatoria):
-1. GANCHO (máx. 7 palabras, se dice en los primeros 2 segundos; es lo único que decide si se quedan: la gente se va a los 3-5 segundos). Primera frase = el momento más fuerte de la noticia, ya empezada la acción, sin introducción: una cifra, un nombre propio, una consecuencia o una imagen concreta ("Un camión quedó hundido hasta el techo."; "Siete muertos en una sola noche."). Tiene que dejar una pregunta abierta que se cierra más adelante (por qué, quién, cuánto) y cumplirse en el desarrollo. Nada de "Hola", "Atención", "Última hora", "¿Sabías que?" ni contexto previo. Si el hecho es un golpe, el gancho es el golpe. Que la primera palabra ya sea del hecho (nunca "Esto", "Hoy", "Mirá esto"). Si tenemos imágenes fuertes, el gancho describe lo que se VE en el primer plano. RE-GANCHO: la segunda o tercera frase (hacia los 7-8 segundos) tiene que volver a abrir la curiosidad con un dato nuevo o una pregunta que se responde recién al final del desarrollo.
+1. GANCHO (máx. 6 palabras, las dos primeras ya son el hecho: una cifra, un nombre o una imagen; se dice en los primeros 2 segundos; es lo único que decide si se quedan: la gente se va a los 3-5 segundos). Primera frase = el momento más fuerte de la noticia, ya empezada la acción, sin introducción: una cifra, un nombre propio, una consecuencia o una imagen concreta ("Un camión quedó hundido hasta el techo."; "Siete muertos en una sola noche."). Tiene que dejar una pregunta abierta que se cierra más adelante (por qué, quién, cuánto) y cumplirse en el desarrollo. Nada de "Hola", "Atención", "Última hora", "¿Sabías que?" ni contexto previo. Si el hecho es un golpe, el gancho es el golpe. Si la noticia es positiva o humana, abrí con la persona o el gesto ("Le regaló su único vaso de dulce."). Que la primera palabra ya sea del hecho (nunca "Esto", "Hoy", "Mirá esto"). Si tenemos imágenes fuertes, el gancho describe lo que se VE en el primer plano. RE-GANCHO: la segunda o tercera frase (hacia los 7-8 segundos) tiene que volver a abrir la curiosidad con un dato nuevo o una pregunta que se responde recién al final del desarrollo.
 2. QUÉ PASÓ: lo central en 2-3 frases cortas, con el dato más fuerte.
 3. POR QUÉ TE IMPORTA: qué cambia para la gente, para el hincha, para el bolsillo. Esto es lo que engancha.
 4. UN DETALLE que casi nadie nota o un giro (solo si sale del texto).
-5. CIERRE: dos frases y nada más. Primero una pregunta directa sobre el tema para que comenten ("¿Y vos qué pensás?", "¿Te afecta?", "¿Quién gana el clásico?"); podés retomar una palabra del gancho DENTRO de esa pregunta. Última frase del video, siempre: pedido corto de que NOS SIGAN ("seguinos para no perderte nada"). Después de "seguinos" NO se dice nada más: ni un dato, ni un resumen, ni repetir la noticia. Es TikTok/Instagram: NUNCA digas "unite", "sumate" ni "canal"; decí siempre "seguinos".
+5. CIERRE: tres frases y nada más. Primero una pregunta directa sobre el tema para que comenten ("¿Y vos qué pensás?", "¿Te afecta?", "¿Quién gana el clásico?"); podés retomar una palabra del gancho DENTRO de esa pregunta. Segundo, un pedido corto de COMPARTIR con alguien concreto, adaptado al tema ("Mandáselo a ese amigo que...", "Compartilo con tu familia para que estén avisados", "Etiquetá al que se la banca en las malas"). Última frase del video, siempre: pedido corto de que NOS SIGAN ("seguinos para no perderte nada"). Después de "seguinos" NO se dice nada más: ni un dato, ni un resumen, ni repetir la noticia. Es TikTok/Instagram: NUNCA digas "unite", "sumate" ni "canal"; decí siempre "seguinos".
 
 ESTILO:
+- INFORMAL de verdad: como si le contaras la noticia a un amigo en la rueda de tereré. Contracciones y oralidad ("mirá", "fijate", "ojo", "nada menos", "así nomás"), sin tono de noticiero ni de comunicado. Sin gritar ni exagerar: cercano, no chabacano.
+- Cuando el dato viene de un organismo oficial (Meteorología, Bomberos, ANDE, COE, Ministerios), decilo UNA vez en el guion ("según Meteorología", "dice la ANDE"); es una institución, no un medio de prensa.
 - Español paraguayo natural y cercano; voseo ("vos", "tenés", "mirá", "fijate") sin exagerar, sin lunfardo argentino.
 - PROHIBIDAS las jergas de otros países o de comentarista deportivo inventadas: "bravero", "cruce bravero", "crack", "chévere", "bárbaro", "pibe", "guay", "padrísimo", "chingón", "al tiro", "de pelos", "la rompió toda". En Paraguay se dice "partido duro/parejo/caliente", "clásico", "choque", "un golazo", "se la jugó". Para los equipos usá los apodos que se usan acá (el Decano, el Ciclón, la Academia, el Franjeado, el Gumarelo, el Kure, el Tricolor) solo si los conocés con seguridad; si no, el nombre normal.
 - Frases MUY cortas (6-14 palabras). Mezclá frases cortas con alguna un poco más larga para dar ritmo. Usá comas y puntos para marcar las pausas.
@@ -327,8 +333,8 @@ También devolvé:
 - "imagenes": 4 búsquedas de stock en INGLÉS, de 3-5 palabras y MUY específicas del hecho (no genéricas). Ej: "construction workers power line repair", no "city".
 - "hashtags": 7 hashtags (con #), mezcla de #Paraguay y del tema.
 - "descripcion": 1-2 frases para el pie del post, con una pregunta; sin nombrar medios.
-- "texto_tiktok": descripción para TikTok: UNA línea corta con gancho (máx. 90 caracteres) + 4 o 5 hashtags (#Paraguay y del tema, sin #fyp genéricos en exceso). Sin nombrar medios.
-- "texto_instagram": descripción para Reels: 2 líneas cortas (gancho + pregunta para comentar), una línea en blanco y 8 a 10 hashtags (#Paraguay, #Noticias y del tema). Sin nombrar medios.
+- "texto_tiktok": descripción para TikTok: UNA línea corta con gancho (máx. 90 caracteres, y si el dato es de un organismo oficial terminá con "Fuente: <organismo>") + 4 o 5 hashtags (#Paraguay y del tema, sin #fyp genéricos en exceso). Sin nombrar medios.
+- "texto_instagram": descripción para Reels: 2 líneas cortas (gancho + pregunta para comentar y compartir, p. ej. "Mandáselo a quien le sirva"; si el dato es de un organismo oficial agregá "Fuente: <organismo>"), una línea en blanco y 8 a 10 hashtags (#Paraguay, #Noticias y del tema). Sin nombrar medios.
 
 - "datos": hasta 2 cifras CLAVE que aparezcan textualmente en la noticia (cantidad de personas, montos, porcentajes, temperaturas, resultados). Cada una: {{"valor": "1.691 mm", "etiqueta": "LLUVIA ACUMULADA EN EL AÑO", "dicho_como": "mil seiscientos noventa y uno milímetros"}}. "valor" corto (máx. 12 caracteres), "etiqueta" en mayúsculas de máx. 4 palabras, y "dicho_como" = las palabras EXACTAS de tu guion en las que se dice esa cifra (copiadas tal cual, 2 a 6 palabras). Si la noticia no trae cifras, []. NUNCA inventes una cifra.
 - "lugar": la ciudad paraguaya principal de la noticia si hay una (ej: "Asunción", "Ciudad del Este", "Encarnación"), o "" si no hay.
