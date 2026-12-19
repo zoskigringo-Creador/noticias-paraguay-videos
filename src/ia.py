@@ -297,6 +297,7 @@ ESTRUCTURA (obligatoria):
 
 ESTILO:
 - Español paraguayo natural y cercano; voseo ("vos", "tenés", "mirá", "fijate") sin exagerar, sin lunfardo argentino.
+- PROHIBIDAS las jergas de otros países o de comentarista deportivo inventadas: "bravero", "cruce bravero", "crack", "chévere", "bárbaro", "pibe", "guay", "padrísimo", "chingón", "al tiro", "de pelos", "la rompió toda". En Paraguay se dice "partido duro/parejo/caliente", "clásico", "choque", "un golazo", "se la jugó". Para los equipos usá los apodos que se usan acá (el Decano, el Ciclón, la Academia, el Franjeado, el Gumarelo, el Kure, el Tricolor) solo si los conocés con seguridad; si no, el nombre normal.
 - Frases MUY cortas (6-14 palabras). Mezclá frases cortas con alguna un poco más larga para dar ritmo. Usá comas y puntos para marcar las pausas.
 - Palabras de todos los días. Cero lenguaje de comunicado oficial ni de diario ("se informó", "cabe destacar", "en ese contexto").
 - Podés usar conectores neutros como "ojo", "ahora bien", "fijate", pero no más de dos.
@@ -328,6 +329,8 @@ Respondé SOLO JSON con las claves: titulo, guion, entidades, imagenes, hashtags
     d["guion"] = _sin_medios(re.sub(r"\s+", " ", d["guion"]).strip())
     d["guion"] = re.sub(r"(?i)\b(un[ií]te|sum[aá]te|suscrib[ií]te)( ahora)? (a|al|en el) (nuestro )?canal\b", "seguinos", d["guion"])
     d["guion"] = re.sub(r"(?i)\b(y )?lo (mejor|bueno)( de todo)? es que\b", "y ojo, que", d["guion"])
+    d["guion"] = re.sub(r"(?i)\bcruces? braver[oa]s?\b", "choque duro", d["guion"])
+    d["guion"] = re.sub(r"(?i)\bbraver[oa]s?\b", "duro", d["guion"])
     frases = re.split(r"(?<=[.!?])\s+", d["guion"])
     for i, f in enumerate(frases):                        # "seguinos" es siempre lo último: después no se repite nada de la noticia
         if re.search(r"(?i)\bseguinos\b", f) and i < len(frases) - 1:
