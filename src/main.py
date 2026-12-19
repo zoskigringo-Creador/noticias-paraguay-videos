@@ -228,7 +228,7 @@ def main():
         print("   ! no pude leer 'lo más leído':", e)
     if a.solo and a.correccion:
         buscadas[0]["correccion"] = a.correccion
-    candidatas = buscadas[:1] if a.solo else ia.elegir(ia.filtrar_repetidas(evitar_temas(todas), previas_de(hist)), tend, min(a.cantidad * 3, 9), leidas)
+    candidatas = buscadas[:1] if a.solo else ia.elegir(ia.filtrar_repetidas(evitar_temas(todas), previas_de(hist)), tend, min(a.cantidad * 3, 12), leidas, previas_de(hist, 14))
     elegidas, reserva = elegir_con_fotos(candidatas, todas, a.cantidad)
     cola = elegidas + reserva          # si una noticia se queda sin fotos reales, entra la siguiente
     print("Elegidas:")
