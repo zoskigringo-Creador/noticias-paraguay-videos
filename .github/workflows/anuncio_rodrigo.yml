@@ -1,0 +1,39 @@
+name: Anuncio Rodrigo Caceres
+# Se dispara solo al subir la rama 'anuncio-rodrigo' (una vez); no toca main ni las tandas de noticias.
+on:
+  push:
+    branches: [anuncio-rodrigo]
+
+jobs:
+  anuncio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-small
+      - name: Instalar dependencias
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          pip install -r requirements.txt
+      - name: Generar anuncio y enviarlo a Telegram
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          VOZ_GEMINI: Puck
+        run: python tools/anuncio_rodrigo.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: anuncio
+          path: salida/
+          retention-days: 3
+          if-no-files-found: ignore
