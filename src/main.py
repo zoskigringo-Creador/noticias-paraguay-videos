@@ -285,7 +285,7 @@ def main():
                     resumen_fotos += f", {len(propios)} video(s) del editor"
                     sin_reales = False
             reales = [f for f in fotos if not os.path.basename(f).startswith("tarjeta")]
-            if not sin_reales and len(reales) < 4 and not n["futbol"]:
+            if False:   # DESACTIVADO por pedido del editor: nunca material genérico ni de stock, solo imágenes de la noticia
                 try:                                        # material de apoyo: clips de stock SOLO si la escena es genérica
                     qs = ia.broll(g["titulo"], g["guion"])
                     extra = clips.stock(qs, os.path.join(tmp, "stock"), 2) if qs else []
