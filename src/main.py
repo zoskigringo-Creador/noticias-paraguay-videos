@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(__file__))
 
 import clips
+import redes
 import config
 import portada
 import tarjetas
@@ -266,6 +267,18 @@ def main():
             if otras:
                 ctx = (ctx or "") + "\n\nOTRAS FUENTES SOBRE EL MISMO HECHO (sirven para confirmar y completar datos; si una cifra difiere entre fuentes, usá la más prudente o decí 'según las primeras informaciones'; no inventes nada que no esté en ninguna):\n" + "\n---\n".join(otras)
                 print(f"   cruce de fuentes: {len(otras)} nota(s) adicional(es)")
+            pubs = []                                       # publicaciones de Instagram que los diarios incrustan en la nota
+            try:
+                for perma, _t in redes.publicaciones_de_la_nota(n["url"]):
+                    pub = redes.leer_publicacion(perma)
+                    if pub:
+                        pubs.append(pub)
+            except Exception as e:
+                print("   ! redes:", e)
+            if pubs:
+                ctx = (ctx or "") + "\n\nPUBLICACIONES DE LA PROPIA PERSONA EN INSTAGRAM (fuente directa, citá lo que dijo si sirve):\n" + \
+                      "\n".join(f"@{p['usuario']}: {p['texto']}" for p in pubs if p["texto"])
+                print(f"   publicaciones de Instagram en la nota: {len(pubs)}")
             g = ia.guion(n, ctx, tanda, n["futbol"])
             palabras, dur = voz.sintetizar(g["guion"], n["futbol"], os.path.join(tmp, "voz.mp3"))
             if dur < 14:                                   # un audio de pocos segundos es un audio cortado: no se publica
@@ -301,6 +314,29 @@ def main():
                     fotos = propios + [f for f in fotos if f not in propios]
                     resumen_fotos += f", {len(propios)} video(s) del editor"
                     sin_reales = False
+            for k, pub in enumerate(pubs):                  # foto/video de esa publicación: van al principio, con crédito
+                try:
+                    if pub["video"] and redes.bajar(pub["video"], os.path.join(tmp, f"ig{k}.mp4")):
+                        import clips as _cc
+                        w_, h_, d_ = _cc._info(os.path.join(tmp, f"ig{k}.mp4"))
+                        dst_ = os.path.join(tmp, f"ig{k}_v.mp4")
+                        _cc._vertical(os.path.join(tmp, f"ig{k}.mp4"), 0.0, min(8.0, d_ - 0.1), dst_, w_, h_)
+                        fotos = fotos[:1] + [dst_] + fotos[1:]
+                        sin_reales = False
+                    elif pub["imagen"] and redes.bajar(pub["imagen"], os.path.join(tmp, f"ig{k}.jpg")):
+                        from PIL import Image as _Im, ImageOps as _Io
+                        im_ = _Io.exif_transpose(_Im.open(os.path.join(tmp, f"ig{k}.jpg"))).convert("RGB")
+                        dst_ = os.path.join(tmp, f"ig{k}_f.jpg")
+                        imagenes.componer_vertical(im_, 0.5, imagenes.caja_segura(im_)).save(dst_, quality=94)
+                        fotos = [dst_] + fotos
+                        sin_reales = False
+                    else:
+                        continue
+                    if pub["usuario"]:
+                        g["descripcion"] = (g.get("descripcion", "") + f"\nImagen/video: @{pub['usuario']} (Instagram)").strip()
+                    resumen_fotos += f", publicación de @{pub['usuario']}"
+                except Exception as e:
+                    print("   ! publicación de Instagram:", type(e).__name__, str(e)[:100])
             reales = [f for f in fotos if not os.path.basename(f).startswith("tarjeta")]
             if False:   # DESACTIVADO por pedido del editor: nunca material genérico ni de stock, solo imágenes de la noticia
                 try:                                        # material de apoyo: clips de stock SOLO si la escena es genérica

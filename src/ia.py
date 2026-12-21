@@ -15,7 +15,8 @@ from config import GEMINI_MODEL, MIN_FUTBOL_PROPORCION
 
 _MODELOS = []   # modelos a probar, en orden
 _MALOS = set()
-ROIS = {}         # ruta de foto -> hasta 2 regiones de detalle [x0,y0,x1,y1] (0-1) para armar otros planos
+ROIS = {}
+CAJAS = {}      # ruta -> [x0,y0,x1,y1] (0-1): todo lo que NO se puede cortar al encuadrar (cabezas completas, brazos, objetos en mano)         # ruta de foto -> hasta 2 regiones de detalle [x0,y0,x1,y1] (0-1) para armar otros planos
 SUJETO_OK = set()  # fotos que la visión juzgó compatibles con el protagonista de la noticia
 FOCOS = {}        # ruta de foto -> posición horizontal del sujeto (0-1), según la visión
 _TEMP = set()      # modelos saturados (503/429) que se descansan un rato
@@ -168,6 +169,7 @@ Reglas:
 - FÚTBOL: solo lo que mueve de verdad al hincha: goles y resultados de clásicos, la Albirroja, un fichaje grande, un paraguayo que triunfa afuera. Descartá el fútbol de rutina (inhibiciones, sorteos de fase previa, fechas de partidos, rumores de fichajes menores).
 - Completá el resto repartiendo ámbitos distintos (sociedad, curiosidades, mascotas y animales, salud y bienestar, tecnología, entretenimiento, deporte no futbolero, política que afecta a la gente). Nunca dos del mismo ámbito o de la misma institución.
 - No repitas el tema ni la institución de lo ya enviado hoy, ni siquiera con un hecho distinto (por ejemplo, otra nota más de ANDE, de una crecida o del mismo jugador).{ya_txt}
+- PUNTAJE SEGÚN LO QUE MIDIÓ NUESTRO PROPIO CANAL (últimos días): subí (8-10) emergencias en curso con imágenes reales, historias de animales o de gente ayudándose, cambios concretos que afectan la vida diaria (cierres de frontera, cortes, nuevas medidas) y paraguayos que triunfan afuera (título, gol, fichaje grande). Bajá (3-5) el fútbol de rutina (sorteos, inhibiciones, fichajes menores, partidos sin gol histórico), las ofertas de supermercados, la inflación o cifras económicas sin efecto directo en el bolsillo, y la farándula o bienestar sin gancho fuerte: ahí la gente salta en los primeros 3 segundos.
 - Evitá tragedias con morbo, contenido sexual o muy sensible, y duplicados (si varias fuentes tratan lo mismo, elegí una sola vez).
 - Evitá notas de opinión, notas de archivo y noticias internacionales sin conexión con Paraguay.
 
@@ -426,8 +428,9 @@ NO SIRVE si es un logo, una publicidad, una captura de texto o un comunicado, un
 (una ciudad cualquiera cuando se habla de un club), una imagen muy borrosa, desenfocada o de baja calidad, una captura de pantalla de televisión (con zócalos, barras de texto, logos de canal, pantalla dividida o gráficos encima), o si tiene una marca de agua de otro medio muy grande.
 {bloque_sujeto}Luego ordená las que sirven según el orden en que mejor acompañan el relato (de la más representativa a la menos).
 Además, para cada imagen que sirve, indicá "fx": la posición horizontal del sujeto principal (0.0 = borde izquierdo, 0.5 = centro, 1.0 = borde derecho), para poder recortarla en vertical sin cortar lo importante.
+Además, para cada imagen que sirve, indicá "caja": [x0,y0,x1,y1] (valores de 0 a 1) = el recuadro que contiene ENTERO al sujeto principal: cabeza completa con pelo/gorra, brazos y manos levantadas y los objetos que sostiene o muestra (copa, trofeo, cartel, camiseta, balón), con un pequeño margen. Si hay varias personas protagonistas, un solo recuadro que las incluya a todas. Lo de esta caja nunca se puede cortar al encuadrar en vertical.
 Además, para cada imagen que sirve, indicá en "roi" hasta 2 recuadros [x0,y0,x1,y1] (valores de 0 a 1) de detalles con valor periodístico que se puedan mostrar como un plano más cercano (una cara, un objeto clave, un cartel legible, la acción principal). Cada recuadro debe cubrir entre el 30 % y el 60 % de la imagen y no cortar al sujeto. Si no hay detalles buenos, [].
-Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve": true, "fx": 0.5, "roi": [[0.1,0.1,0.6,0.7]]{campo_sujeto}}}], "orden": [indices que sirven, en orden]}}"""}]
+Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve": true, "fx": 0.5, "caja": [0.2,0.05,0.8,0.95], "roi": [[0.1,0.1,0.6,0.7]]{campo_sujeto}}}], "orden": [indices que sirven, en orden]}}"""}]
     for i, (_, jpg) in enumerate(candidatas):
         partes.append({"text": f"Imagen {i}:"})
         partes.append({"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpg).decode()}})
@@ -437,6 +440,11 @@ Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve
             try:
                 if isinstance(a.get("fx"), (int, float)) and 0 <= a.get("i", -1) < len(candidatas):
                     FOCOS[candidatas[a["i"]][0]] = max(0.0, min(1.0, float(a["fx"])))
+                cj = a.get("caja")
+                if isinstance(cj, list) and len(cj) == 4 and all(isinstance(v, (int, float)) for v in cj):
+                    x0, y0, x1, y1 = [max(0.0, min(1.0, float(v))) for v in cj]
+                    if x1 - x0 > 0.05 and y1 - y0 > 0.05 and 0 <= a.get("i", -1) < len(candidatas):
+                        CAJAS[candidatas[a["i"]][0]] = [x0, y0, x1, y1]
                 rr = []
                 for r in (a.get("roi") or [])[:2]:
                     if isinstance(r, list) and len(r) == 4 and all(isinstance(v, (int, float)) for v in r):

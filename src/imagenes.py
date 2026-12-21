@@ -42,13 +42,81 @@ def guardar_original(im, ruta):
     return ruta
 
 
-def componer_vertical(im, fx=0.5):
-    """Foto -> lienzo 1080x1920. Vertical: recorte a pantalla completa. Horizontal: foto grande (recortada a la
-    zona del sujeto, `fx` = posición horizontal 0-1) sobre fondo desenfocado de la misma foto, con borde suave."""
+def _caras(im):
+    """Caja (0-1) que une las caras grandes de la foto, ampliada para incluir pelo, cuello y hombros. None si no hay."""
+    try:
+        import cv2
+        import numpy as np
+        g = np.array(im.convert("L"))
+        s = min(1.0, 900 / max(g.shape))
+        if s < 1.0:
+            g = cv2.resize(g, None, fx=s, fy=s)
+        h, w = g.shape
+        casc = []
+        for n in ("haarcascade_frontalface_default.xml", "haarcascade_profileface.xml"):
+            ruta_c = os.path.join(cv2.data.haarcascades, n)
+            if not os.path.exists(ruta_c):                      # algunas versiones de opencv no los traen: se bajan una vez
+                ruta_c = os.path.join("/tmp", n)
+                if not os.path.exists(ruta_c):
+                    r = requests.get("https://raw.githubusercontent.com/opencv/opencv/4.x/data/haarcascades/" + n, timeout=30)
+                    if r.status_code == 200:
+                        open(ruta_c, "wb").write(r.content)
+            c = cv2.CascadeClassifier(ruta_c)
+            if not c.empty():
+                casc.append(c)
+        if not casc:
+            return None
+        caras = []
+        for c in casc:
+            for (x, y, fw, fh) in c.detectMultiScale(g, 1.1, 5, minSize=(int(w * 0.06), int(w * 0.06))):
+                caras.append((x, y, x + fw, y + fh))
+        if not caras:
+            return None
+        x0 = min(c[0] for c in caras); y0 = min(c[1] for c in caras)
+        x1 = max(c[2] for c in caras); y1 = max(c[3] for c in caras)
+        fw, fh = x1 - x0, y1 - y0
+        return [max(0.0, (x0 - 0.35 * fw) / w), max(0.0, (y0 - 0.55 * fh) / h),
+                min(1.0, (x1 + 0.35 * fw) / w), min(1.0, (y1 + 0.9 * fh) / h)]
+    except Exception:
+        return None
+
+
+def caja_segura(im, caja_ia=None):
+    """Une la caja que dio la visión con las caras detectadas: lo que NO se puede cortar al encuadrar."""
+    cajas = [c for c in (caja_ia, _caras(im)) if c]
+    if not cajas:
+        return None
+    return [min(c[0] for c in cajas), min(c[1] for c in cajas), max(c[2] for c in cajas), max(c[3] for c in cajas)]
+
+
+def _ventana(w, h, fx=0.5, caja=None):
+    """Para fotos casi verticales: ventana de recorte (x0, y0, ancho, alto) en píxeles de la foto, o None si hay que
+    mostrar la foto completa (no es vertical, o lo importante -`caja`- no entra entero en una pantalla vertical)."""
+    if h / w < 1.62:
+        return None
+    s = max(W / w, H / h)
+    ww, wh = W / s, H / s
+    if caja is None:
+        return (w - ww) * fx, (h - wh) * 0.4, ww, wh
+    bx0, by0, bx1, by1 = caja[0] * w, caja[1] * h, caja[2] * w, caja[3] * h
+    if bx1 - bx0 > ww + 0.5 or by1 - by0 > wh + 0.5:
+        return None
+    x0 = min(max((bx0 + bx1) / 2 - ww / 2, 0.0), w - ww)
+    y0 = min(max((by0 + by1) / 2 - wh / 2, 0.0), h - wh)
+    return x0, y0, ww, wh
+
+
+def componer_vertical(im, fx=0.5, caja=None):
+    """Foto -> lienzo 1080x1920. Vertical: recorte a pantalla completa SOLO si lo importante (`caja`: cabezas, brazos,
+    objetos en mano) entra entero; si no entra, se muestra la foto completa sobre fondo desenfocado (nunca se corta
+    una cabeza ni lo que sostiene). Horizontal: igual, foto completa con borde suave."""
     im = ImageOps.exif_transpose(im).convert("RGB")
     w, h = im.size
-    if h / w >= 1.62:
-        return ImageOps.fit(im, (W, H), Image.LANCZOS, centering=(fx, 0.4))
+    v = _ventana(w, h, fx, caja)
+    if v:
+        x0, y0, ww, wh = v
+        rec = im.crop((int(round(x0)), int(round(y0)), int(round(x0 + ww)), int(round(y0 + wh))))
+        return rec.resize((W, H), Image.LANCZOS)
     fondo = ImageOps.fit(im, (W, H), Image.BILINEAR).filter(ImageFilter.GaussianBlur(30))
     fondo = Image.eval(fondo, lambda v: int(v * 0.5))
     esc, nw, nh = _escala_completa(w, h)       # la foto ENTERA (sin recortar a los costados), a todo el ancho
@@ -70,23 +138,22 @@ def _escala_completa(w, h):
     return esc, int(round(w * esc)), int(round(h * esc))
 
 
-def puntos_camara(tam, fx, rois):
+def puntos_camara(tam, fx, rois, caja=None):
     """Detalles (cx, cy, zoom) en coordenadas del lienzo 1080x1920 que produce `componer_vertical` para esta foto."""
     w, h = tam
-    if h / w >= 1.62:                                  # pantalla completa (ImageOps.fit, centrado 0.4 vertical)
-        s = max(W / w, H / h)
-        ox, oy = (w * s - W) * fx, (h * s - H) * 0.4
-        mapa = lambda u, v: (u * w * s - ox, v * h * s - oy)
-        esc_w, esc_h = w * s, h * s
+    v = _ventana(w, h, fx, caja)
+    if v:                                              # pantalla completa (recorte que respeta la caja)
+        x0, y0, ww, wh = v
+        mapa = lambda u, vv: ((u * w - x0) * W / ww, (vv * h - y0) * H / wh)
+        esc_w, esc_h = w * W / ww, h * H / wh
     else:                                              # foto completa sobre fondo desenfocado
         esc, nw, nh = _escala_completa(w, h)
         x0, y0 = (W - nw) // 2, (H - nh) // 2
-        mapa = lambda u, v: (x0 + u * nw, y0 + v * nh)
+        mapa = lambda u, vv: (x0 + u * nw, y0 + vv * nh)
         esc_w, esc_h = nw, nh
     res = []
     for (a, b, c, d) in rois:
         cx, cy = mapa((a + c) / 2, (b + d) / 2)
-        rw, rh = (c - a) * esc_w, (d - b) * esc_h
         z = 1.10
         if 0 <= cx <= W and 0 <= cy <= H:
             res.append([round(cx, 1), round(cy, 1), round(z, 3)])
@@ -96,11 +163,27 @@ def puntos_camara(tam, fx, rois):
     return res
 
 
-def zoom_permitido(tam):
+def caja_en_lienzo(tam, fx, caja):
+    """La caja segura en coordenadas del lienzo 1080x1920 (x0, y0, x1, y1)."""
+    w, h = tam
+    v = _ventana(w, h, fx, caja)
+    if v:
+        x0, y0, ww, wh = v
+        f = lambda u, vv: ((u * w - x0) * W / ww, (vv * h - y0) * H / wh)
+    else:
+        esc, nw, nh = _escala_completa(w, h)
+        ox, oy = (W - nw) // 2, (H - nh) // 2
+        f = lambda u, vv: (ox + u * nw, oy + vv * nh)
+    a, b = f(caja[0], caja[1]); c, d = f(caja[2], caja[3])
+    return a, b, c, d
+
+
+def zoom_permitido(tam, caja=None):
     """Cuánto se puede acercar la foto sin que se note la baja resolución. 1.0 = quieta (se ve completa y nítida)."""
     w, h = tam
-    if h / w >= 1.62:
-        esc = max(W / w, H / h)
+    v = _ventana(w, h, 0.5, caja)
+    if v:
+        esc = W / v[2]
     else:
         esc = _escala_completa(w, h)[0]
     if max(w, h) < 1400 or esc > 1.0:                  # chica o agrandada: sin movimiento
@@ -364,14 +447,24 @@ def buscar(url_nota, g, carpeta, cantidad, ia, relacionadas=()):
             finales.append(ruta)
             continue
         destino = os.path.join(carpeta, f"final{i}.jpg")
-        im0 = Image.open(ruta)
-        componer_vertical(im0, ia.FOCOS.get(ruta, 0.5)).save(destino, quality=94, subsampling=0)
+        im0 = ImageOps.exif_transpose(Image.open(ruta)).convert("RGB")
+        fx = ia.FOCOS.get(ruta, 0.5)
+        caja = caja_segura(im0, ia.CAJAS.get(ruta))   # lo que no se puede cortar
+        componer_vertical(im0, fx, caja).save(destino, quality=94, subsampling=0)
         finales.append(destino)
         # detalles de la misma foto (los detecta la visión): la cámara virtual los recorre sin cortar la toma
-        fx = ia.FOCOS.get(ruta, 0.5)
-        objetivos = puntos_camara(im0.size, fx, ia.ROIS.get(ruta, []))
+        objetivos = puntos_camara(im0.size, fx, ia.ROIS.get(ruta, []), caja)
+        zmax = zoom_permitido(im0.size, caja)
+        if caja and zmax > 1.0 and objetivos:                # el empuje de cámara tampoco puede cortar la caja
+            a, b, c, d = caja_en_lienzo(im0.size, fx, caja)
+            z = min(zmax, 1.10)
+            ox = W / 2 + (objetivos[0][0] - W / 2) * 0.5
+            oy = H / 2 + (objetivos[0][1] - H / 2) * 0.5
+            ox = min(max(ox, W / (2 * z)), W - W / (2 * z)); oy = min(max(oy, H / (2 * z)), H - H / (2 * z))
+            if a < ox - W / (2 * z) - 1 or c > ox + W / (2 * z) + 1 or b < oy - H / (2 * z) - 1 or d > oy + H / (2 * z) + 1:
+                zmax = 1.0
         with open(os.path.splitext(destino)[0] + ".cam.json", "w") as fh:
-            json.dump({"zmax": zoom_permitido(im0.size), "obj": objetivos}, fh)
+            json.dump({"zmax": zmax, "obj": objetivos}, fh)
     finales = _intercalar_planos(finales)[:cantidad]
     return finales, resumen or "sin fotos (tarjetas de color)"
 
