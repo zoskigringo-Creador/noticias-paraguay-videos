@@ -15,12 +15,15 @@ from render import duracion
 
 _TTS_MODELOS = []
 _TTS_MALOS = set()
+_ULTIMA = [0.0]      # momento de la última llamada de voz: el cupo gratis permite pocas por minuto
 
 ESTILO = ("Leé este texto como un locutor joven de redes sociales de Paraguay: voz natural, cálida y cercana, "
           "con energía y ritmo ágil, pausas cortas en las comas y puntos, entonación que cambia (nada monótono ni robótico), "
-          "y un poco más de emoción en el gancho inicial y en la pregunta final. Texto:\n\n")
+          "y un poco más de emoción en el gancho inicial y en la pregunta final. "
+          "No leas estas indicaciones en voz alta: empezá directamente con la primera palabra de la transcripción.\n\nTRANSCRIPCIÓN:\n")
 ESTILO_FUTBOL = ("Leé este texto como un relator de fútbol paraguayo joven, entusiasta, con pasión y ritmo, "
-                 "pero natural y sin gritar de más; la entonación sube en las jugadas y los resultados. Texto:\n\n")
+                 "pero natural y sin gritar de más; la entonación sube en las jugadas y los resultados. "
+                 "No leas estas indicaciones en voz alta: empezá directamente con la primera palabra de la transcripción.\n\nTRANSCRIPCIÓN:\n")
 
 
 # ---------------------------------------------------------------- utilidades
@@ -91,6 +94,10 @@ def _gemini_tts(texto, voz, futbol, wav):
     for modelo in _modelos_tts(key):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
         for i in range(4):
+            falta = 22 - (time.time() - _ULTIMA[0])
+            if falta > 0:
+                time.sleep(falta)                       # separar las llamadas evita casi todos los 429 por minuto
+            _ULTIMA[0] = time.time()
             try:
                 r = requests.post(url, params={"key": key}, json=body, timeout=(15, 120))
             except requests.exceptions.RequestException as e:
@@ -183,6 +190,51 @@ def _edge_completo(texto, futbol, mp3):
     return palabras, dur
 
 
+def _quitar_preambulo(texto, mp3):
+    """Gemini a veces lee en voz alta las indicaciones de estilo antes del guion. Se reconoce el audio, se busca dónde
+    empieza de verdad el guion y se corta todo lo anterior (y lo que sobre al final). Devuelve (recortó, duración)."""
+    try:
+        import alineacion
+        rec = alineacion.reconocer(mp3)
+        if not rec:
+            return False, duracion(mp3)
+        g = [alineacion._norm(w) for w in texto.split()]
+        r = [alineacion._norm(w[0]) for w in rec]
+        g = [w for w in g if w]
+        ini = None
+        for i in range(len(r)):
+            ok = sum(1 for k in range(min(4, len(g))) if i + k < len(r) and r[i + k] == g[k])
+            if ok >= 3 or (len(g) < 4 and ok == len(g)):
+                ini = i
+                break
+        if ini is None:
+            return False, duracion(mp3)
+        t0 = rec[ini][1]
+        fin = None
+        for j in range(len(r) - 1, ini, -1):
+            if sum(1 for k in range(1, min(4, len(g)) + 1) if j - k + 1 >= 0 and r[j - k + 1] == g[-k]) >= 2:
+                fin = rec[j][2]
+                break
+        dur = duracion(mp3)
+        corta_ini = t0 > 1.0
+        corta_fin = fin is not None and dur - fin > 2.0
+        if not (corta_ini or corta_fin):
+            return False, dur
+        args = ["-i", mp3]
+        if corta_ini:
+            args += ["-ss", f"{max(0.0, t0 - 0.2):.2f}"]
+        if corta_fin:
+            args += ["-to", f"{fin + 0.5:.2f}"]
+        tmp = mp3 + ".tmp.mp3"
+        _ffmpeg(args + ["-af", "adelay=250:all=1", "-c:a", "libmp3lame", "-b:a", "160k", tmp])
+        os.replace(tmp, mp3)
+        print(f"   ! la voz leyó indicaciones de estilo: recorté {t0:.1f}s al inicio" + (f" y {dur - fin:.1f}s al final" if corta_fin else ""))
+        return True, duracion(mp3)
+    except Exception as e:
+        print("   ! no pude revisar el preámbulo:", type(e).__name__, str(e)[:120])
+        return False, duracion(mp3)
+
+
 def _sincronizar(texto, mp3, dur):
     """Tiempos reales por palabra (reconocimiento + alineación con el guion); si falla, estimación por largo."""
     try:
@@ -208,6 +260,17 @@ def sintetizar(texto, futbol, mp3):
         try:
             if _gemini_tts(texto, voz_g, futbol, wav):
                 dur = _recortar_y_ajustar(wav, mp3)
+                _, dur = _quitar_preambulo(texto, mp3)
+                esperado = len(texto.split()) / 2.8
+                if dur > esperado * 1.6 + 4 and not os.getenv("_VOZ_REINTENTO"):   # sigue demasiado largo: otra toma
+                    print(f"   ! audio sospechoso ({dur:.1f}s para ~{esperado:.0f}s esperados), repito la toma")
+                    os.environ["_VOZ_REINTENTO"] = "1"
+                    try:
+                        if _gemini_tts(texto, voz_g, futbol, wav):
+                            dur = _recortar_y_ajustar(wav, mp3)
+                            _, dur = _quitar_preambulo(texto, mp3)
+                    finally:
+                        os.environ.pop("_VOZ_REINTENTO", None)
                 print(f"   voz Gemini ({voz_g}) {dur:.1f}s")
                 return _sincronizar(texto, mp3, dur), dur
         except Exception as e:
