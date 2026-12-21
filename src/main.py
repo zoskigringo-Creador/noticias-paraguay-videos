@@ -249,12 +249,29 @@ def main():
         os.makedirs(tmp)
         try:
             ctx = noticias.leer_articulo(n["url"])
+            rel = relacionadas_de(n, todas)
+            otras = []
+            for u in rel[:4]:                               # cruce de fuentes: otros diarios sobre el mismo hecho
+                if len(otras) >= 2:
+                    break
+                try:
+                    t = noticias.leer_articulo(u)
+                    if t and len(t) > 300:
+                        otras.append(t[:1800])
+                except Exception:
+                    pass
+            if len(ctx or "") < 500 and not otras and n.get("puntaje", 0) < 8:
+                print("   información pobre (nota corta y sin otras fuentes): paso a la siguiente")
+                continue
+            if otras:
+                ctx = (ctx or "") + "\n\nOTRAS FUENTES SOBRE EL MISMO HECHO (sirven para confirmar y completar datos; si una cifra difiere entre fuentes, usá la más prudente o decí 'según las primeras informaciones'; no inventes nada que no esté en ninguna):\n" + "\n---\n".join(otras)
+                print(f"   cruce de fuentes: {len(otras)} nota(s) adicional(es)")
             g = ia.guion(n, ctx, tanda, n["futbol"])
             palabras, dur = voz.sintetizar(g["guion"], n["futbol"], os.path.join(tmp, "voz.mp3"))
             if dur < 14:                                   # un audio de pocos segundos es un audio cortado: no se publica
                 raise RuntimeError(f"audio demasiado corto ({dur:.1f}s) para el guion de {len(g['guion'].split())} palabras")
             fotos, resumen_fotos = imagenes.buscar(n["url"], g, os.path.join(tmp, "img"), 9, ia,
-                                                   relacionadas_de(n, todas))
+                                                   rel)
             try:
                 clip = clips.buscar(n["url"], g["titulo"], g["guion"], os.path.join(tmp, "clip"), ia, imagenes)
             except Exception as e:

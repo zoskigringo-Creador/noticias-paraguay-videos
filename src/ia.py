@@ -137,6 +137,9 @@ def _hace(n):
     return f" [hace {max(0, round(h))}h]"
 
 
+RELEVANCIA_MIN = 6.0
+
+
 def elegir(noticias, tendencias, cantidad, mas_leidas=None, ya_enviadas=None):
     """Radar de consumo: elige las `cantidad` noticias con más potencial según lo que el país consume hoy."""
     min_fut = max(1, round(cantidad * MIN_FUTBOL_PROPORCION))
@@ -171,20 +174,29 @@ Reglas:
 Noticias:
 {texto}
 
-Respondé SOLO JSON: {{"elegidas": [{{"n": numero, "motivo": "por qué va a funcionar, en 8 palabras"}}, ...]}} ordenadas de mayor a menor potencial."""
+Respondé SOLO JSON: {{"elegidas": [{{"n": numero, "puntaje": 1-10 (relevancia real para Paraguay hoy: impacto en mucha gente, urgencia, interés), "motivo": "por qué va a funcionar, en 8 palabras"}}, ...]}} ordenadas de mayor a menor potencial. Puntuá con severidad: 8-10 solo lo realmente importante o muy llamativo; menos de 6 = no vale un video."""
     try:
         bruto = _gemini(prompt)
         res = bruto if isinstance(bruto, list) else (bruto.get("elegidas") or next(iter(bruto.values()), []))
-        idx, motivos = [], {}
+        idx, motivos, puntajes = [], {}, {}
         for x in res:
             i = x.get("n") if isinstance(x, dict) else x
             if isinstance(i, int) and 0 <= i < len(lista) and i not in idx:
                 idx.append(i)
                 if isinstance(x, dict):
                     motivos[i] = x.get("motivo", "")
+                    try:
+                        puntajes[i] = float(x.get("puntaje", 7))
+                    except (TypeError, ValueError):
+                        puntajes[i] = 7.0
         elegidas = []
         for i in idx[:cantidad]:
-            n = dict(lista[i]); n["motivo"] = motivos.get(i, ""); elegidas.append(n)
+            n = dict(lista[i]); n["motivo"] = motivos.get(i, ""); n["puntaje"] = puntajes.get(i, 7.0); elegidas.append(n)
+        fuertes = [n for n in elegidas if n["puntaje"] >= RELEVANCIA_MIN]   # umbral de relevancia: pocos videos buenos antes que muchos flojos
+        if len(fuertes) >= 2:
+            if len(fuertes) < len(elegidas):
+                print(f"   relevancia: descarto {len(elegidas) - len(fuertes)} noticia(s) con puntaje < {RELEVANCIA_MIN}")
+            elegidas = fuertes
         if len(elegidas) >= max(2, cantidad // 2):
             return elegidas
     except Exception as e:
