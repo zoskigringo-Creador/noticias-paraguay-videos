@@ -61,8 +61,10 @@ jobs:
         env:
           EVENTO: ${{ github.event_name }}
           CRON: ${{ github.event.schedule }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          SKIP=false; SLOT=""
+          SKIP=false; SLOT=""; REEMPL=false
           if [ "$EVENTO" = "schedule" ]; then
             case "$CRON" in
               "5 11 * * *"|"35 11 * * *"|"5 12 * * *"|"5 13 * * *") SLOT=manana;;
@@ -72,7 +74,10 @@ jobs:
             esac
             HOY=$(TZ=America/Asuncion date +%F)
             if [ -f data/tandas.json ] && python3 -c "import json,sys; d=json.load(open('data/tandas.json')); sys.exit(0 if '$SLOT' in d.get('$HOY',[]) else 1)"; then SKIP=true; fi
+            # Si la tanda ya salió pero marcaste un video como "malo", este disparo hace solo los reemplazos
+            if [ "$SKIP" = "true" ] && [ "$(python3 src/hay_malos.py)" = "true" ]; then SKIP=false; REEMPL=true; echo "hay videos marcados como malos: hago solo los reemplazos"; fi
           fi
+          echo "reemplazos=$REEMPL" >> "$GITHUB_OUTPUT"
           echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
           echo "slot=$SLOT" >> "$GITHUB_OUTPUT"
           echo "tanda=$SLOT skip=$SKIP"
@@ -105,11 +110,13 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           CANTIDAD: ${{ github.event.inputs.cantidad || '5' }}
+          SOLO_REEMPLAZOS: ${{ steps.chk.outputs.reemplazos }}
           TANDA: ${{ github.event.inputs.tanda || steps.chk.outputs.slot }}
           SOLO: ${{ github.event.inputs.solo }}
           CORRECCION: ${{ github.event.inputs.correccion }}
           APORTES: ${{ github.event.inputs.aportes }}
         run: |
+          if [ "$SOLO_REEMPLAZOS" = "true" ]; then CANTIDAD=0; fi
           ARGS="--cantidad $CANTIDAD"
           if [ -n "$TANDA" ]; then ARGS="$ARGS --tanda $TANDA"; fi
           if [ -n "$SOLO" ]; then python src/main.py $ARGS --solo "$SOLO" --correccion "$CORRECCION" --aportes "$APORTES"; exit $?; fi
