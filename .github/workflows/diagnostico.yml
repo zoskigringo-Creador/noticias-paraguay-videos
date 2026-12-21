@@ -1,0 +1,30 @@
+name: Diagnostico Telegram
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ver qué recibe el bot (sin consumir mensajes)
+        env:
+          TOK: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          echo "chat configurado: $CHAT"
+          echo "--- getMe"; curl -s "https://api.telegram.org/bot$TOK/getMe" | python3 -c "import sys,json;d=json.load(sys.stdin)['result'];print({k:d.get(k) for k in ['username','can_read_all_group_messages','can_join_groups']})"
+          echo "--- webhook"; curl -s "https://api.telegram.org/bot$TOK/getWebhookInfo" | python3 -c "import sys,json;d=json.load(sys.stdin)['result'];print({k:d.get(k) for k in ['url','pending_update_count','last_error_message']})"
+          echo "--- getUpdates (sin offset: no borra nada)"; curl -s "https://api.telegram.org/bot$TOK/getUpdates?timeout=0" | python3 -c "
+          import sys,json
+          d=json.load(sys.stdin)
+          print('ok:',d.get('ok'),d.get('description'))
+          for u in d.get('result',[]):
+              m=u.get('message') or u.get('edited_message') or u.get('channel_post') or {}
+              rep=m.get('reply_to_message') or {}
+              print(u['update_id'], [k for k in u if k!='update_id'], 'chat', (m.get('chat') or {}).get('id'), (m.get('chat') or {}).get('type'), '|', (m.get('text') or '')[:60], '| reply_a_bot:', (rep.get('from') or {}).get('is_bot'))
+          "
