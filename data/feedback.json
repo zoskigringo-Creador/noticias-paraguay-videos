@@ -1,5 +1,5 @@
 {
- "offset": 959002735,
+ "offset": 959002737,
  "malos": [
   {
    "titulo": "El nuevo look de Gustavo Gómez",
@@ -10,6 +10,16 @@
    "titulo": "Marilina confirmó su embarazo tras siete meses",
    "motivo": "Malo, no sale bien la imagen no muestra nada. Verifica y vuelve a hacerlo",
    "fecha": "2026-12-18 15:14"
+  },
+  {
+   "titulo": "Brahian Ferreira es el extremo ideal para Cerro Porteño",
+   "motivo": "Malo, una sola foto y se recorta varias veces.",
+   "fecha": "2026-12-21 21:25"
+  },
+  {
+   "titulo": "Derlis González no sigue en Olimpia",
+   "motivo": "Malo, se recorta la cara del jugador varias veces y queda mal.",
+   "fecha": "2026-12-21 21:25"
   }
  ]
 }
