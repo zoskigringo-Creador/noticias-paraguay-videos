@@ -39,6 +39,39 @@ def guardar_hist(h):
     json.dump(h[-400:], open(HIST, "w"), indent=0, ensure_ascii=False)
 
 
+DESCARTADAS = os.path.join(RAIZ, "data", "descartadas.json")
+HORAS_DESCARTE = 20
+
+
+def descartadas_recientes():
+    """URLs que en las últimas horas se descartaron por falta de material: no se vuelven a probar en cada tanda."""
+    try:
+        d = json.load(open(DESCARTADAS))
+    except Exception:
+        return set()
+    lim = datetime.now(timezone.utc).timestamp() - HORAS_DESCARTE * 3600
+    return {u for u, v in d.items() if v.get("t", 0) >= lim}
+
+
+def anotar_descartada(url, motivo):
+    try:
+        d = json.load(open(DESCARTADAS))
+    except Exception:
+        d = {}
+    lim = datetime.now(timezone.utc).timestamp() - 72 * 3600
+    d = {u: v for u, v in d.items() if v.get("t", 0) >= lim}
+    d[url] = {"t": datetime.now(timezone.utc).timestamp(), "motivo": motivo}
+    json.dump(d, open(DESCARTADAS, "w"), ensure_ascii=False, indent=0)
+
+
+def _sin_descartadas(lista):
+    desc = descartadas_recientes()
+    res = [n for n in lista if n["url"] not in desc]
+    if len(lista) - len(res):
+        print(f"descartadas hace poco por falta de material (no las pruebo de nuevo): {len(lista) - len(res)}")
+    return res if len(res) >= 6 else lista
+
+
 def relacionadas_de(n, todas, ia_tambien=True):
     """Mismo hecho en otros diarios: coincidencia de títulos + Gemini sobre las notas de hoy + Google Noticias."""
     urls = list(noticias.relacionadas(n, todas))
@@ -74,7 +107,7 @@ def elegir_con_fotos(candidatas, todas, cantidad):
     shutil.rmtree(base, ignore_errors=True)
     for n in medidas:
         print(f"  fotos disponibles ({n['n_fotos']}): {n['titulo'][:70]}")
-    orden = sorted(range(len(medidas)), key=lambda i: (medidas[i]["n_fotos"] < 2, medidas[i]["n_fotos"] < 3, i))    # con material primero, respetando el radar
+    orden = sorted(range(len(medidas)), key=lambda i: (medidas[i]["n_fotos"] < 4, medidas[i]["n_fotos"] < 3, medidas[i]["n_fotos"] < 2, i))    # con material primero, respetando el radar
     elegidas = [medidas[i] for i in orden[:cantidad]]
     min_fut = max(1, round(cantidad * config.MIN_FUTBOL_PROPORCION))
     if sum(1 for n in elegidas if n["futbol"]) < min_fut:                               # no perder la cuota de fútbol
@@ -241,7 +274,7 @@ def main():
         print("   ! no pude leer 'lo más leído':", e)
     if a.solo and a.correccion:
         buscadas[0]["correccion"] = a.correccion
-    candidatas = buscadas[:1] if a.solo else ia.elegir(ia.filtrar_repetidas(evitar_temas(todas), previas_de(hist)), tend, min(a.cantidad * 3, 12), leidas, previas_de(hist, 14))
+    candidatas = buscadas[:1] if a.solo else ia.elegir(ia.filtrar_repetidas(_sin_descartadas(evitar_temas(todas)), previas_de(hist)), tend, min(a.cantidad * 3, 12), leidas, previas_de(hist, 14))
     elegidas, reserva = elegir_con_fotos(candidatas, todas, a.cantidad)
     cola = elegidas + reserva          # si una noticia se queda sin fotos reales, entra la siguiente
     print("Elegidas:")
@@ -291,12 +324,6 @@ def main():
                       "\n".join(f"@{p['usuario']}: {p['texto']}" for p in pubs if p["texto"])
                 print(f"   publicaciones de Instagram en la nota: {len(pubs)}")
             g = ia.guion(n, ctx, tanda, n["futbol"])
-            try:
-                palabras, dur = voz.sintetizar(g["guion"], n["futbol"], os.path.join(tmp, "voz.mp3"))
-            finally:
-                _avisar_voz(n["titulo"], a)
-            if dur < 14:                                   # un audio de pocos segundos es un audio cortado: no se publica
-                raise RuntimeError(f"audio demasiado corto ({dur:.1f}s) para el guion de {len(g['guion'].split())} palabras")
             fotos, resumen_fotos = imagenes.buscar(n["url"], g, os.path.join(tmp, "img"), 9, ia,
                                                    rel)
             try:
@@ -365,11 +392,20 @@ def main():
             quedan = len(cola) - i
             if not sin_reales and len(reales) < 3 and quedan > 0:
                 print(f"   ! solo {len(reales)} imágenes/clips: video pobre, paso a la siguiente noticia")
+                anotar_descartada(n["url"], f"{len(reales)} imágenes")
                 continue
             if sin_reales:
                 print("   ! sin fotos reales: descarto esta noticia y paso a la siguiente (no se hace video de colores vacíos)")
+                anotar_descartada(n["url"], "sin fotos")
                 continue
             n["motivo"] = (n.get("motivo", "") + f" | fotos: {resumen_fotos}").strip(" |")
+            # la voz va DESPUÉS de confirmar que hay material: no se gasta cupo de voz en noticias que se descartan
+            try:
+                palabras, dur = voz.sintetizar(g["guion"], n["futbol"], os.path.join(tmp, "voz.mp3"))
+            finally:
+                _avisar_voz(n["titulo"], a)
+            if dur < 14:                                   # un audio de pocos segundos es un audio cortado: no se publica
+                raise RuntimeError(f"audio demasiado corto ({dur:.1f}s) para el guion de {len(g['guion'].split())} palabras")
             out = os.path.join(salida, f"{tanda}_{i:02d}.mp4")
             try:
                 tar = tarjetas.construir(g, palabras, os.path.join(tmp, "tar"), dur)

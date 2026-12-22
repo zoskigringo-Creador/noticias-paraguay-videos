@@ -245,7 +245,7 @@ def de_la_nota(url_nota, carpeta, maximo=8, inicio=0):
             if im is None:
                 continue
             h = _hash(im)
-            if h in vistos:
+            if any(sum(a != b for a, b in zip(h, v)) <= 5 for v in vistos):      # igual o casi igual a una que ya está (otro recorte/tamaño)
                 continue
             vistos.add(h)
             p = os.path.join(carpeta, f"nota{inicio + len(rutas)}.jpg")
