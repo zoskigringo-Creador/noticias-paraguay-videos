@@ -155,6 +155,17 @@ def tanda_actual():
     return "manana" if h < 10 else ("mediodia" if h < 15 else ("tarde" if h < 19 else "noche"))
 
 
+def _avisar_voz(titulo, a):
+    """Cuenta en Telegram lo que el sistema corrigió solo en el audio de este video."""
+    avisos, voz.EVENTOS[:] = list(voz.EVENTOS), []
+    if a.sin_telegram or not avisos:
+        return
+    try:
+        telegram.enviar_texto(f"Aviso sobre el video «{titulo[:90]}»: " + " ".join(avisos))
+    except Exception as e:
+        print("   ! no pude enviar el aviso de voz:", e)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tanda", default=None, choices=["manana", "mediodia", "tarde", "noche"])
@@ -280,7 +291,10 @@ def main():
                       "\n".join(f"@{p['usuario']}: {p['texto']}" for p in pubs if p["texto"])
                 print(f"   publicaciones de Instagram en la nota: {len(pubs)}")
             g = ia.guion(n, ctx, tanda, n["futbol"])
-            palabras, dur = voz.sintetizar(g["guion"], n["futbol"], os.path.join(tmp, "voz.mp3"))
+            try:
+                palabras, dur = voz.sintetizar(g["guion"], n["futbol"], os.path.join(tmp, "voz.mp3"))
+            finally:
+                _avisar_voz(n["titulo"], a)
             if dur < 14:                                   # un audio de pocos segundos es un audio cortado: no se publica
                 raise RuntimeError(f"audio demasiado corto ({dur:.1f}s) para el guion de {len(g['guion'].split())} palabras")
             fotos, resumen_fotos = imagenes.buscar(n["url"], g, os.path.join(tmp, "img"), 9, ia,
@@ -389,6 +403,13 @@ def main():
                 telegram.enviar_video(out, g["titulo"], g.get("descripcion", ""), g.get("hashtags", []), n["url"], n.get("motivo", ""), ruta_portada,
                                       g.get("texto_tiktok", ""), g.get("texto_instagram", ""))
             ok += 1
+        except voz.VozNoDisponible as e:
+            print(f"   ! la voz no salió bien, descarto esta noticia (no uso la voz de respaldo): {e}")
+            if not a.sin_telegram:
+                try:
+                    telegram.enviar_texto(f"Descarté el video «{n['titulo'][:90]}»: la voz de Gemini no salió bien después de 3 tomas ({str(e)[:140]}). No usé la voz de respaldo; paso a la siguiente noticia.")
+                except Exception:
+                    pass
         except Exception:
             print("   ! ERROR en este video, sigo con el siguiente:")
             traceback.print_exc()

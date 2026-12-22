@@ -15,6 +15,13 @@ from render import duracion
 
 _TTS_MODELOS = []
 _TTS_MALOS = set()
+EVENTOS = []         # avisos para el editor (main.py los manda a Telegram): correcciones de audio que hizo el sistema
+
+
+class VozNoDisponible(Exception):
+    """La voz de Gemini no salió bien después de varias tomas. No se usa la voz de respaldo: se descarta la noticia."""
+
+
 _ULTIMA = [0.0]      # momento de la última llamada de voz: el cupo gratis permite pocas por minuto
 
 ESTILO = ("Leé este texto como un locutor joven de redes sociales de Paraguay: voz natural, cálida y cercana, "
@@ -235,6 +242,37 @@ def _quitar_preambulo(texto, mp3):
         return False, duracion(mp3)
 
 
+_PALABRAS_DE_ESTILO = ("locutor", "transcripcion", "indicaciones", "monotono", "robotico", "entonacion", "relator", "gancho")
+
+
+def _verificar(texto, mp3):
+    """Revisa que el audio diga el guion y nada más. Devuelve (ok, motivo, palabras reconocidas o None)."""
+    import difflib
+
+    import alineacion
+    dur = duracion(mp3)
+    g = [w for w in (alineacion._norm(x) for x in texto.split()) if w]
+    esperado = len(g) / 2.8
+    rec = alineacion.reconocer(mp3)
+    if not rec:                                   # sin reconocimiento no se puede comparar: solo se mira el largo
+        return dur <= esperado * 1.6 + 4, f"audio de {dur:.0f}s para ~{esperado:.0f}s esperados", None
+    r = [alineacion._norm(w[0]) for w in rec]
+    if dur > esperado * 1.6 + 4:
+        return False, f"audio demasiado largo ({dur:.0f}s para ~{esperado:.0f}s esperados)", rec
+    sm = difflib.SequenceMatcher(None, g, r, autojunk=False)
+    cobertura = sum(n for _, _, n in sm.get_matching_blocks()) / max(1, len(g))
+    if cobertura < 0.75:
+        return False, f"el audio no coincide con el guion (dice solo el {cobertura:.0%})", rec
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        extra = sum(1 for w in r[j1:j2] if w) - (i2 - i1 if tag == "replace" else 0)
+        if tag in ("insert", "replace") and extra >= 6:
+            return False, "sobran palabras que no están en el guion: «" + " ".join(w[0] for w in rec[j1:j1 + 8]) + "…»", rec
+    ajenas = [w for w in _PALABRAS_DE_ESTILO if w in r and w not in g]
+    if ajenas:
+        return False, "se oyen palabras de las indicaciones de estilo (" + ", ".join(ajenas) + ")", rec
+    return True, "", rec
+
+
 def _sincronizar(texto, mp3, dur):
     """Tiempos reales por palabra (reconocimiento + alineación con el guion); si falla, estimación por largo."""
     try:
@@ -253,28 +291,45 @@ def _sincronizar(texto, mp3, dur):
 
 # ---------------------------------------------------------------- entrada principal
 def sintetizar(texto, futbol, mp3):
-    """Genera el audio en `mp3`. Devuelve (palabras con tiempos, duración)."""
+    """Genera el audio en `mp3`. Devuelve (palabras con tiempos, duración).
+    Cada toma se revisa antes de aceptarla; si no queda bien se repite (hasta 3 tomas). No se usa la voz de respaldo:
+    si Gemini no logra una toma limpia, se lanza VozNoDisponible y esa noticia se descarta."""
     if os.getenv("GEMINI_API_KEY") and os.getenv("VOZ_MOTOR", "gemini") != "edge":
         voz_g = os.getenv("VOZ_GEMINI_FUTBOL" if futbol else "VOZ_GEMINI", VOZ_GEMINI_FUTBOL if futbol else VOZ_GEMINI_NORMAL)
         wav = mp3 + ".wav"
+        motivo = "Gemini no devolvió audio"
         try:
-            if _gemini_tts(texto, voz_g, futbol, wav):
-                dur = _recortar_y_ajustar(wav, mp3)
-                _, dur = _quitar_preambulo(texto, mp3)
-                esperado = len(texto.split()) / 2.8
-                if dur > esperado * 1.6 + 4 and not os.getenv("_VOZ_REINTENTO"):   # sigue demasiado largo: otra toma
-                    print(f"   ! audio sospechoso ({dur:.1f}s para ~{esperado:.0f}s esperados), repito la toma")
-                    os.environ["_VOZ_REINTENTO"] = "1"
-                    try:
-                        if _gemini_tts(texto, voz_g, futbol, wav):
-                            dur = _recortar_y_ajustar(wav, mp3)
-                            _, dur = _quitar_preambulo(texto, mp3)
-                    finally:
-                        os.environ.pop("_VOZ_REINTENTO", None)
-                print(f"   voz Gemini ({voz_g}) {dur:.1f}s")
-                return _sincronizar(texto, mp3, dur), dur
-        except Exception as e:
-            print("   ! falló la voz Gemini, uso la de respaldo:", e)
+            for toma in range(1, 4):
+                try:
+                    if not _gemini_tts(texto, voz_g, futbol, wav):
+                        motivo = "Gemini no devolvió audio (cupo o saturación)"
+                        break                                    # ya reintentó muchas veces: otra toma no ayuda
+                    dur = _recortar_y_ajustar(wav, mp3)
+                    recorto, dur = _quitar_preambulo(texto, mp3)
+                    if recorto:
+                        EVENTOS.append(f"la voz leyó las indicaciones de estilo en voz alta; recorté esa parte del audio (toma {toma}).")
+                    ok, motivo, rec = _verificar(texto, mp3)
+                    if ok:
+                        print(f"   voz Gemini ({voz_g}) {dur:.1f}s, revisada" + (f" (toma {toma})" if toma > 1 else ""))
+                        al = None
+                        try:
+                            import alineacion
+                            al = alineacion.alinear(texto, rec, dur) if rec else None
+                        except Exception as e:
+                            print("   ! sincronización:", type(e).__name__, e)
+                        if al:
+                            print(f"   subtítulos sincronizados con la voz ({len(rec)} palabras reconocidas)")
+                            return al, dur
+                        return _sincronizar(texto, mp3, dur), dur
+                    print(f"   ! toma {toma} descartada: {motivo}")
+                    EVENTOS.append(f"la toma {toma} de la voz salió mal ({motivo}); repetí el audio.")
+                except VozNoDisponible:
+                    raise
+                except Exception as e:
+                    motivo = f"{type(e).__name__}: {str(e)[:100]}"
+                    print("   ! falló la voz Gemini:", motivo)
+            if os.getenv("VOZ_RESPALDO") != "1":
+                raise VozNoDisponible(motivo)
         finally:
             if os.path.exists(wav):
                 os.remove(wav)
