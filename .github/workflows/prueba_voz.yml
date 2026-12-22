@@ -1,0 +1,29 @@
+name: Prueba de voz de respaldo
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  voz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -q edge-tts
+      - name: Generar y mandar a Telegram las dos voces de respaldo
+        env:
+          TOK: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          CHAT="${CHAT:-$(cat data/chat_id.txt)}"
+          T="Fuerte temporal azotó el Gran Asunción durante la madrugada. Bomberos atendieron más de treinta llamados por árboles caídos y calles anegadas. Seguinos para más noticias."
+          python -m edge_tts --voice es-PY-TaniaNeural --text "$T" --write-media tania.mp3
+          python -m edge_tts --voice es-PY-MarioNeural --text "$T" --write-media mario.mp3
+          curl -s -F chat_id="$CHAT" -F audio=@tania.mp3 -F title="Voz de respaldo normal (Tania)" "https://api.telegram.org/bot$TOK/sendAudio" | head -c 120; echo
+          curl -s -F chat_id="$CHAT" -F audio=@mario.mp3 -F title="Voz de respaldo fútbol (Mario)" "https://api.telegram.org/bot$TOK/sendAudio" | head -c 120; echo
