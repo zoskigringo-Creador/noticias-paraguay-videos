@@ -426,11 +426,13 @@ SIRVE si muestra el tema, el lugar, las personas, el equipo/club, la institució
 (por ejemplo, una foto de un partido o de hinchas para una noticia de fútbol; operarios reparando tendido eléctrico para una noticia de la ANDE).
 NO SIRVE si es un logo, una publicidad, una captura de texto o un comunicado, una infografía ilegible, una foto de otro tema o sin relación
 (una ciudad cualquiera cuando se habla de un club), una imagen muy borrosa, desenfocada o de baja calidad, una captura de pantalla de televisión (con zócalos, barras de texto, logos de canal, pantalla dividida o gráficos encima), o si tiene una marca de agua de otro medio muy grande.
-{bloque_sujeto}Luego ordená las que sirven según el orden en que mejor acompañan el relato (de la más representativa a la menos).
+{bloque_sujeto}Para cada imagen indicá también "tipo": "foto" si es una fotografía real de una escena o de personas, o "grafico" si es una captura de pantalla, widget, infografía, pronóstico, tabla o texto sobre fondo;
+y "cortada": true si el contenido está visiblemente CORTADO en algún borde de la imagen original (letras o números partidos por el borde, una cabeza, un brazo o un objeto principal sin terminar), false si se ve completa.
+Luego ordená las que sirven según el orden en que mejor acompañan el relato (de la más representativa a la menos). La PRIMERA tiene que ser una fotografía real ("foto") que se vea completa: nunca abras con un gráfico, una captura o una imagen cortada.
 Además, para cada imagen que sirve, indicá "fx": la posición horizontal del sujeto principal (0.0 = borde izquierdo, 0.5 = centro, 1.0 = borde derecho), para poder recortarla en vertical sin cortar lo importante.
 Además, para cada imagen que sirve, indicá "caja": [x0,y0,x1,y1] (valores de 0 a 1) = el recuadro que contiene ENTERO al sujeto principal: cabeza completa con pelo/gorra, brazos y manos levantadas y los objetos que sostiene o muestra (copa, trofeo, cartel, camiseta, balón), con un pequeño margen. Si hay varias personas protagonistas, un solo recuadro que las incluya a todas. Lo de esta caja nunca se puede cortar al encuadrar en vertical.
 Además, para cada imagen que sirve, indicá en "roi" hasta 2 recuadros [x0,y0,x1,y1] (valores de 0 a 1) de detalles con valor periodístico que se puedan mostrar como un plano más cercano (una cara, un objeto clave, un cartel legible, la acción principal). Cada recuadro debe cubrir entre el 30 % y el 60 % de la imagen y no cortar al sujeto. Si no hay detalles buenos, [].
-Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve": true, "fx": 0.5, "caja": [0.2,0.05,0.8,0.95], "roi": [[0.1,0.1,0.6,0.7]]{campo_sujeto}}}], "orden": [indices que sirven, en orden]}}"""}]
+Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve": true, "tipo": "foto", "cortada": false, "fx": 0.5, "caja": [0.2,0.05,0.8,0.95], "roi": [[0.1,0.1,0.6,0.7]]{campo_sujeto}}}], "orden": [indices que sirven, en orden]}}"""}]
     for i, (_, jpg) in enumerate(candidatas):
         partes.append({"text": f"Imagen {i}:"})
         partes.append({"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpg).decode()}})
@@ -462,6 +464,16 @@ Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve
         for i in res.get("orden", res.get("validas", [])):
             if isinstance(i, int) and 0 <= i < len(candidatas) and i not in out:
                 out.append(i)
+        tipo = {a.get("i"): (str(a.get("tipo", "foto")).lower(), bool(a.get("cortada"))) for a in res.get("analisis", []) if isinstance(a, dict)}
+        # un gráfico o captura con el contenido cortado no se usa; y se abre siempre con una foto real y completa
+        descartadas = [i for i in out if tipo.get(i, ("foto", False))[0] != "foto" and tipo.get(i, ("foto", False))[1]]
+        if descartadas and len(out) - len(descartadas) >= 1:
+            print(f"      descarto {len(descartadas)} gráfico(s) con el contenido cortado")
+            out = [i for i in out if i not in descartadas]
+        fotos_reales = [i for i in out if tipo.get(i, ("foto", False))[0] == "foto" and not tipo.get(i, ("foto", False))[1]]
+        if fotos_reales and out and out[0] not in fotos_reales:
+            out = [fotos_reales[0]] + [i for i in out if i != fotos_reales[0]]
+            print("      la primera imagen pasa a ser una foto real y completa")
         return out
     except Exception as e:
         print("   ! no pude revisar las imágenes con visión:", e)
