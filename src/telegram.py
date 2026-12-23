@@ -100,10 +100,19 @@ def _documento(ruta, leyenda, intentos=4):
 def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url, motivo="", portada=None, texto_tiktok="", texto_instagram=""):
     chat = chat_id()
     ancho, alto, dur = _medidas(ruta)
-    with open(ruta, "rb") as f:
-        r = _api("sendVideo", data={"chat_id": chat, "supports_streaming": "true", "caption": titulo[:200],
-                                    "width": ancho, "height": alto, "duration": dur},
-                 files={"video": f})
+    r = None
+    for intento in range(1, 4):                     # la subida a veces se corta por la red: se reintenta
+        try:
+            with open(ruta, "rb") as f:
+                r = _api("sendVideo", data={"chat_id": chat, "supports_streaming": "true", "caption": titulo[:200],
+                                            "width": ancho, "height": alto, "duration": dur},
+                         files={"video": f})
+            break
+        except requests.exceptions.RequestException as e:
+            print(f"   ! la subida del video a Telegram se cortó (intento {intento}/3): {type(e).__name__}")
+            if intento == 3:
+                return False
+            time.sleep(8 * intento)
     if r.status_code != 200:
         print("   ! Telegram video:", r.status_code, r.text[:300])
         return False
