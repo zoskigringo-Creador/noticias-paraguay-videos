@@ -1,0 +1,36 @@
+name: Probar Facebook (solo lectura)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Preguntar a Facebook qué páginas ve el token (no publica nada)
+        env:
+          FB_ACCESS_TOKEN: ${{ secrets.FB_ACCESS_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.parse, urllib.error
+          tok = os.environ.get("FB_ACCESS_TOKEN", "").strip()
+          if not tok:
+              print("NO existe el secreto FB_ACCESS_TOKEN (o está vacío)"); raise SystemExit
+          print("largo del token:", len(tok), "| empieza con:", tok[:2] + "…")
+          def pedir(ruta, campos, t=tok):
+              q = urllib.parse.urlencode({"fields": campos, "access_token": t})
+              try:
+                  return json.load(urllib.request.urlopen(f"https://graph.facebook.com/v23.0/{ruta}?{q}", timeout=30))
+              except urllib.error.HTTPError as e:
+                  return {"error_http": e.code, "detalle": json.loads(e.read().decode() or "{}").get("error", {}).get("message", "")[:200]}
+          print("me:", pedir("me", "id,name"))
+          r = pedir("me/accounts", "id,name,tasks")
+          print("páginas:", [{k: v for k, v in p.items() if k != "access_token"} for p in r.get("data", [])] if "data" in r else r)
+          q = urllib.parse.urlencode({"input_token": tok, "access_token": tok})
+          try:
+              d = json.load(urllib.request.urlopen(f"https://graph.facebook.com/debug_token?{q}", timeout=30)).get("data", {})
+              print("token:", {k: d.get(k) for k in ("type", "is_valid", "expires_at", "scopes")})
+          except urllib.error.HTTPError as e:
+              print("debug_token:", e.code, e.read().decode()[:200])
+          PY
