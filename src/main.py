@@ -209,19 +209,32 @@ def main():
     ap.add_argument("--solo", default="", help="rehacer solo la noticia cuyo título contenga este texto (ignora el historial)")
     a = ap.parse_args()
     tanda = a.tanda or tanda_actual()
+    cantidad_base = a.cantidad          # sin reemplazos ni rehacer: si es 0, esta corrida no cuenta como la tanda del día
     print(f"=== Tanda: {tanda} | videos: {a.cantidad} ===")
 
     if not a.sin_telegram:
         telegram.verificar()
         telegram.chat_id()
 
+    rehacer = []
     if not a.sin_telegram and not a.solo:
         try:
             malos = feedback.leer_malos()
+            vistas = set()
+            for m in malos:
+                if m.get("url") and m["url"] not in vistas:
+                    vistas.add(m["url"])
+                    rehacer.append(m)
+            sin_url = [m for m in malos if not m.get("url")]
             if malos:
-                extra = min(len(malos), 4)
+                extra = min(len(sin_url), 4)
                 a.cantidad += extra
-                telegram.enviar_texto(f"Anoté {len(malos)} video(s) que marcaste como malos. En esta tanda hago {extra} de reemplazo.")
+                partes = []
+                if rehacer:
+                    partes.append(f"rehago {len(rehacer)} video(s) de la misma noticia con tu comentario")
+                if extra:
+                    partes.append(f"hago {extra} de reemplazo con otra noticia (no pude saber de qué nota era)")
+                telegram.enviar_texto(f"Anoté {len(malos)} video(s) que marcaste como malos: " + " y ".join(partes) + ".")
         except Exception as e:
             print("   ! no pude leer tus avisos de Telegram:", e)
 
@@ -274,9 +287,26 @@ def main():
         print("   ! no pude leer 'lo más leído':", e)
     if a.solo and a.correccion:
         buscadas[0]["correccion"] = a.correccion
-    candidatas = buscadas[:1] if a.solo else ia.elegir(ia.filtrar_repetidas(_sin_descartadas(evitar_temas(todas)), previas_de(hist)), tend, min(a.cantidad * 3, 12), leidas, previas_de(hist, 14))
+    forzadas = []
+    for m in rehacer:                                   # "malo" sobre un video: se rehace esa misma nota, con tu comentario como corrección
+        nota = next((n for n in recolectadas if n["url"] == m["url"]), None)
+        if not nota:
+            html = noticias._get(m["url"]) or ""
+            mt = re.search(r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)', html) or re.search(r"<title>([^<]+)", html)
+            tit = re.sub(r"\s+", " ", mt.group(1)).strip() if mt else m.get("titulo", "")
+            nota = {"titulo": tit, "url": m["url"], "fuente": m["url"].split("/")[2].replace("www.", ""), "futbol": noticias.es_futbol(tit, m["url"])}
+        nota = dict(nota)
+        nota["correccion"] = (f"El editor marcó la versión anterior de este video como mala. Su comentario: «{m['motivo']}». Corregí exactamente eso. "
+                              "Usá solo imágenes que muestren ESTE hecho; ninguna de otra noticia.")
+        forzadas.append(nota)
+        if nota not in todas:
+            todas.append(nota)
+        print(f"   rehago la misma nota: {nota['titulo'][:80]}")
+    a.cantidad += len(forzadas)
+    candidatas = buscadas[:1] if a.solo else forzadas + (ia.elegir(ia.filtrar_repetidas(_sin_descartadas(evitar_temas(todas)), previas_de(hist)), tend, min((a.cantidad - len(forzadas)) * 3, 12), leidas, previas_de(hist, 14)) if a.cantidad > len(forzadas) else [])
     elegidas, reserva = elegir_con_fotos(candidatas, todas, a.cantidad)
     cola = elegidas + reserva          # si una noticia se queda sin fotos reales, entra la siguiente
+    cola = [n for n in cola if n in forzadas] + [n for n in cola if n not in forzadas]    # lo que pediste rehacer va primero
     print("Elegidas:")
     for n in elegidas:
         print(f"  - {'[F] ' if n['futbol'] else ''}{n['fuente']}: {n['titulo']}  -> {n.get('motivo', '')}")
@@ -459,7 +489,7 @@ def main():
             telegram.enviar_texto(f"Tanda de {tanda}: {ok} de {a.cantidad} videos listos.")
         except Exception as e:
             print("   ! no pude enviar el resumen:", e)
-    if ok > 0 and not a.solo and not a.sin_telegram:
+    if ok > 0 and cantidad_base > 0 and not a.solo and not a.sin_telegram:
         marcar_tanda(tanda)
     if ok == 0:
         sys.exit(1)

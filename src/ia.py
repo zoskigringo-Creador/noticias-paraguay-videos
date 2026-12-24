@@ -422,8 +422,8 @@ def curar_imagenes(titulo, guion, candidatas, sujeto=None):
 Relato del video: {guion}
 
 Te paso {len(candidatas)} imágenes numeradas del 0 al {len(candidatas) - 1}. Para cada una decí en pocas palabras qué se ve y si SIRVE para ilustrar ESTA noticia.
-SIRVE si muestra el tema, el lugar, las personas, el equipo/club, la institución, el objeto o una escena del mismo tipo del hecho que se cuenta
-(por ejemplo, una foto de un partido o de hinchas para una noticia de fútbol; operarios reparando tendido eléctrico para una noticia de la ANDE).
+SIRVE solo si muestra el hecho CONCRETO de ESTA noticia: las personas, el lugar, el objeto o la escena que describe el relato (o, si no hay foto del hecho, al protagonista, club o institución de la noticia).
+Una foto del mismo TIPO de hecho pero de OTRO hecho NO sirve (otro accidente, otro operativo, otro partido, otra calle, otro político): por parecida que sea, es de otra noticia. Ante la duda, NO sirve; es mejor un video con menos imágenes que una imagen equivocada.
 NO SIRVE si es un logo, una publicidad, una captura de texto o un comunicado, una infografía ilegible, una foto de otro tema o sin relación
 (una ciudad cualquiera cuando se habla de un club), una imagen muy borrosa, desenfocada o de baja calidad, una captura de pantalla de televisión (con zócalos, barras de texto, logos de canal, pantalla dividida o gráficos encima), o si tiene una marca de agua de otro medio muy grande.
 {bloque_sujeto}Para cada imagen indicá también "tipo": "foto" si es una fotografía real de una escena o de personas, o "grafico" si es una captura de pantalla, widget, infografía, pronóstico, tabla o texto sobre fondo;

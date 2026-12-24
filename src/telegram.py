@@ -1,4 +1,5 @@
 """Envía los videos y los textos listos para publicar al Telegram del usuario."""
+import json
 import os
 import time
 
@@ -44,6 +45,28 @@ def chat_id():
     return c
 
 
+ENVIADOS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "enviados.json")
+_CTX = {}      # nota del video que se está enviando: url y título
+
+
+def _registrar(r):
+    """Anota qué nota corresponde a cada mensaje enviado, para que un 'malo' sobre CUALQUIER mensaje del video rehaga esa misma nota."""
+    try:
+        if r is None or r.status_code != 200 or not _CTX.get("url"):
+            return
+        mid = str(r.json()["result"]["message_id"])
+        try:
+            d = json.load(open(ENVIADOS))
+        except Exception:
+            d = {}
+        d[mid] = {"url": _CTX["url"], "titulo": _CTX.get("titulo", "")[:200]}
+        for k in list(d)[:-400]:
+            d.pop(k, None)
+        json.dump(d, open(ENVIADOS, "w"), ensure_ascii=False)
+    except Exception:
+        pass
+
+
 def _api(metodo, **kw):
     tok = os.environ["TELEGRAM_BOT_TOKEN"].strip()
     return requests.post(f"https://api.telegram.org/bot{tok}/{metodo}", timeout=300, **kw)
@@ -84,6 +107,7 @@ def _documento(ruta, leyenda, intentos=4):
                 r = _api("sendDocument", data={"chat_id": chat_id(), "caption": leyenda},
                          files={"document": (os.path.basename(ruta), f)})
             if r.status_code == 200:
+                _registrar(r)
                 print(f"   Telegram recibió archivo {os.path.basename(ruta)} ({os.path.getsize(ruta) / 1e6:.1f} MB)")
                 return True
             if r.status_code == 429:
@@ -99,6 +123,7 @@ def _documento(ruta, leyenda, intentos=4):
 
 def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url, motivo="", portada=None, texto_tiktok="", texto_instagram=""):
     chat = chat_id()
+    _CTX.update({"url": fuente_url, "titulo": titulo})
     ancho, alto, dur = _medidas(ruta)
     r = None
     for intento in range(1, 4):                     # la subida a veces se corta por la red: se reintenta
@@ -116,6 +141,7 @@ def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url, motivo="", por
     if r.status_code != 200:
         print("   ! Telegram video:", r.status_code, r.text[:300])
         return False
+    _registrar(r)
     try:
         v = r.json()["result"].get("video", {})
         print(f"   Telegram recibió video {v.get('width')}x{v.get('height')} {os.path.getsize(ruta) / 1e6:.1f} MB")
@@ -130,7 +156,7 @@ def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url, motivo="", por
     _api_texto("sendMessage", data={"chat_id": chat, "text": ("INSTAGRAM (copiar y pegar):\n\n" + ig)[:4000]})
     radar = f"\n\nRadar: {motivo}" if motivo else ""
     texto = f"(Solo para vos, NO publicar) Nota original: {fuente_url}{radar}"
-    _api_texto("sendMessage", data={"chat_id": chat, "text": texto[:4000], "disable_web_page_preview": "true"})
+    _registrar(_api_texto("sendMessage", data={"chat_id": chat, "text": texto[:4000], "disable_web_page_preview": "true"}))
     return True
 
 
