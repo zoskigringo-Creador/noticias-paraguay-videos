@@ -240,6 +240,15 @@ def _sin_medios(txt, por_frases=True):
     return re.sub(r"\s{2,}", " ", re.sub(r"\s+([,.;:!?])", r"\1", txt)).strip()
 
 
+def _sin_fuente(txt):
+    """Quita cualquier 'Fuente: ...' de las descripciones (el editor no quiere citar la fuente)."""
+    txt = re.sub(r"(?i)\s*[\(\[]\s*fuentes?\s*:[^\)\]\n]*[\)\]]", "", txt)
+    txt = re.sub(r"(?i)[ \t]*\bfuentes?\s*:[^\n#.!?¿]*\.?", "", txt)
+    txt = re.sub(r"([^\s#])(#\w)", r"\1 \2", txt)
+    txt = re.sub(r"[ \t]+\n", "\n", txt)
+    return re.sub(r"[ \t]{2,}", " ", txt).strip()
+
+
 def _tokens(t):
     t = unicodedata.normalize("NFD", t.lower())
     t = "".join(c for c in t if unicodedata.category(c) != "Mn")
@@ -349,8 +358,8 @@ También devolvé:
 - "imagenes": 4 búsquedas de stock en INGLÉS, de 3-5 palabras y MUY específicas del hecho (no genéricas). Ej: "construction workers power line repair", no "city".
 - "hashtags": 7 hashtags (con #), mezcla de #Paraguay y del tema.
 - "descripcion": 1-2 frases para el pie del post, con una pregunta; sin nombrar medios.
-- "texto_tiktok": descripción para TikTok: UNA línea corta con gancho (máx. 90 caracteres, y si el dato es de un organismo oficial terminá con "Fuente: <organismo>") + 4 o 5 hashtags (#Paraguay y del tema, sin #fyp genéricos en exceso). Sin nombrar medios.
-- "texto_instagram": descripción para Reels: 2 líneas cortas (gancho + pregunta para comentar y compartir, p. ej. "Contanos qué pensás"; si el dato es de un organismo oficial agregá "Fuente: <organismo>"), una línea en blanco y 8 a 10 hashtags (#Paraguay, #Noticias y del tema). Sin nombrar medios.
+- "texto_tiktok": descripción para TikTok: UNA línea corta con gancho (máx. 90 caracteres) + 4 o 5 hashtags (#Paraguay y del tema, sin #fyp genéricos en exceso). Sin nombrar medios. NUNCA escribas "Fuente:" ni cites de dónde sale la noticia.
+- "texto_instagram": descripción para Reels: 2 líneas cortas (gancho + pregunta para comentar y compartir, p. ej. "Contanos qué pensás"'), una línea en blanco y 8 a 10 hashtags (#Paraguay, #Noticias y del tema). Sin nombrar medios. NUNCA escribas "Fuente:" ni cites de dónde sale la noticia.
 
 - "datos": hasta 2 cifras CLAVE que aparezcan textualmente en la noticia (cantidad de personas, montos, porcentajes, temperaturas, resultados). Cada una: {{"valor": "1.691 mm", "etiqueta": "LLUVIA ACUMULADA EN EL AÑO", "dicho_como": "mil seiscientos noventa y uno milímetros"}}. "valor" corto (máx. 12 caracteres), "etiqueta" en mayúsculas de máx. 4 palabras, y "dicho_como" = las palabras EXACTAS de tu guion en las que se dice esa cifra (copiadas tal cual, 2 a 6 palabras). Si la noticia no trae cifras, []. NUNCA inventes una cifra.
 - "lugar": la ciudad paraguaya principal de la noticia si hay una (ej: "Asunción", "Ciudad del Este", "Encarnación"), o "" si no hay.
@@ -370,8 +379,9 @@ Respondé SOLO JSON con las claves: titulo, guion, entidades, imagenes, hashtags
     d = _corregir(d)
     d["titulo"] = _sin_medios(d.get("titulo", noticia["titulo"]), False)[:70]
     d["descripcion"] = _sin_medios(d.get("descripcion", ""), False)
+    d["descripcion"] = _sin_fuente(d["descripcion"])
     for k in ("texto_tiktok", "texto_instagram"):
-        d[k] = _sin_medios(str(d.get(k) or ""), False)
+        d[k] = _sin_fuente(_sin_medios(str(d.get(k) or ""), False))
     return d
 
 
