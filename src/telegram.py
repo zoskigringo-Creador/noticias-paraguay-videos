@@ -155,8 +155,8 @@ def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url, motivo="", por
     _documento(ruta, "Archivo original Full HD 1080x1920 (el que tenés que subir a TikTok/Reels)")
     tt = texto_tiktok or f"{descripcion}\n{' '.join(hashtags[:5])}"
     ig = texto_instagram or f"{descripcion}\n\n{' '.join(hashtags)}"
-    _api_texto("sendMessage", data={"chat_id": chat, "text": ("TIKTOK (copiar y pegar):\n\n" + tt)[:4000]})
-    _api_texto("sendMessage", data={"chat_id": chat, "text": ("INSTAGRAM (copiar y pegar):\n\n" + ig)[:4000]})
+    _registrar(_api_texto("sendMessage", data={"chat_id": chat, "text": ("TIKTOK (copiar y pegar):\n\n" + tt)[:4000]}))
+    _registrar(_api_texto("sendMessage", data={"chat_id": chat, "text": ("INSTAGRAM (copiar y pegar):\n\n" + ig)[:4000]}))
     radar = f"\n\nRadar: {motivo}" if motivo else ""
     texto = f"(Solo para vos, NO publicar) Nota original: {fuente_url}{radar}"
     _registrar(_api_texto("sendMessage", data={"chat_id": chat, "text": texto[:4000], "disable_web_page_preview": "true"}))
