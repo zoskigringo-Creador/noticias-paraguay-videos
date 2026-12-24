@@ -143,6 +143,60 @@ def publicar_reel(video, portada_url, texto):
     return media
 
 
+def _fb_pagina():
+    """Devuelve (page_id, nombre, token_de_pagina) de la página a la que el usuario del sistema tiene acceso."""
+    tok = os.environ["FB_ACCESS_TOKEN"].strip()
+    r = _pedir(urllib.request.Request(f"{GRAPH}/me/accounts?" + urllib.parse.urlencode({"fields": "id,name,access_token", "access_token": tok})))
+    paginas = r.get("data", [])
+    if not paginas:
+        raise ErrorIG("el token de Facebook no ve ninguna página (falta asignarle la página al usuario del sistema)")
+    pid = os.environ.get("FB_PAGE_ID", "").strip()
+    elegida = None
+    for pg in paginas:
+        if pid and pg["id"] == pid:
+            elegida = pg
+    if not elegida:
+        for pg in paginas:
+            n = pg.get("name", "").lower()
+            if "ñandú" in n or "nandu" in n or "ñandu" in n:
+                elegida = pg
+                break
+    elegida = elegida or paginas[0]
+    return elegida["id"], elegida.get("name", ""), elegida["access_token"]
+
+
+def publicar_reel_facebook(video, texto):
+    pid, nombre, ptok = _fb_pagina()
+    def post(ruta, **params):
+        params["access_token"] = ptok
+        return _pedir(urllib.request.Request(f"{GRAPH}/{ruta}", data=urllib.parse.urlencode(params).encode()))
+    ini = post(f"{pid}/video_reels", upload_phase="start")
+    vid, url_subida = ini["video_id"], ini["upload_url"]
+    datos = open(video, "rb").read()
+    req = urllib.request.Request(url_subida, data=datos, method="POST",
+                                 headers={"Authorization": f"OAuth {ptok}", "offset": "0", "file_size": str(len(datos))})
+    res = _pedir(req, timeout=300)
+    if not res.get("success", True):
+        raise ErrorIG("Facebook no aceptó la subida del video")
+    post(f"{pid}/video_reels", upload_phase="finish", video_id=vid, video_state="PUBLISHED", description=texto[:2200])
+    link = ""
+    for _ in range(30):                                   # hasta ~5 minutos procesando
+        try:
+            st = _pedir(urllib.request.Request(f"{GRAPH}/{vid}?" + urllib.parse.urlencode({"fields": "status,permalink_url", "access_token": ptok})))
+        except ErrorIG:
+            st = {}
+        fase = (st.get("status") or {}).get("video_status", "")
+        link = st.get("permalink_url", link)
+        if fase == "ready":
+            break
+        if fase == "error":
+            raise ErrorIG("Facebook no pudo procesar el video")
+        time.sleep(10)
+    if link.startswith("/"):
+        link = "https://www.facebook.com" + link
+    return vid, nombre, link
+
+
 def main():
     pend = bandeja.aprobaciones_pendientes()
     if not pend:
@@ -161,15 +215,27 @@ def main():
             origen = item.get("origen") or {}
             video, portada = bajar_archivos(origen, d)
             url_portada = alojar_portada(portada) if portada else None
-            media = publicar_reel(video, url_portada, origen.get("ig", "") or titulo)
-            item["estado"] = "publicado"
-            item["media_id"] = media
-            bandeja._guardar(bandeja.APROBACIONES, apro)
-            try:
-                link = ig_get(media, fields="permalink").get("permalink", "")
-            except ErrorIG:
-                link = ""
-            decir(f"Publicado en Instagram: «{titulo}»\n{link}")
+            texto = origen.get("ig", "") or titulo
+            if not item.get("media_id"):
+                media = publicar_reel(video, url_portada, texto)
+                item["estado"] = "publicado"
+                item["media_id"] = media
+                bandeja._guardar(bandeja.APROBACIONES, apro)
+                try:
+                    link = ig_get(media, fields="permalink").get("permalink", "")
+                except ErrorIG:
+                    link = ""
+                decir(f"Publicado en Instagram: «{titulo}»\n{link}")
+            if os.environ.get("FB_ACCESS_TOKEN", "").strip() and not item.get("fb_id"):
+                try:
+                    fid, nombre, flink = publicar_reel_facebook(video, texto)
+                    item["fb_id"] = fid
+                    bandeja._guardar(bandeja.APROBACIONES, apro)
+                    decir(f"Publicado en Facebook ({nombre}): «{titulo}»\n{flink}")
+                except Exception as e:
+                    item["fb_error"] = str(e)[:250]
+                    bandeja._guardar(bandeja.APROBACIONES, apro)
+                    decir(f"Instagram salió bien, pero en Facebook no pude publicar «{titulo}»: {e}. No repitas el ok (se duplicaría Instagram); avisale a Claude.")
         except ErrorIG as e:
             item["estado"] = "error"
             item["detalle"] = str(e)[:300]

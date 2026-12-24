@@ -30,6 +30,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          FB_ACCESS_TOKEN: ${{ secrets.FB_ACCESS_TOKEN }}
         run: |
           EN_MARCHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/noticias.yml/runs?per_page=10" -q '[.workflow_runs[]|select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending")]|length')
           if [ "$EN_MARCHA" != "0" ]; then echo "hay una corrida de videos en marcha; lo retomo en la próxima vigilada"; exit 0; fi
