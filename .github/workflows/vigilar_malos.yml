@@ -1,0 +1,34 @@
+name: Vigilar respuestas "malo"
+
+# Cada ~10 minutos mira (en segundos y sin gastar nada) si respondiste "malo" a un video en Telegram.
+# Si hay una respuesta sin procesar y no hay otra corrida en marcha, lanza solo los reemplazos.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: vigilar-malos
+  cancel-in-progress: false
+
+jobs:
+  vigilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mirar si hay respuestas "malo" pendientes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ "$(python3 src/hay_malos.py)" != "true" ]; then echo "nada pendiente"; exit 0; fi
+          EN_MARCHA=$(gh run list --workflow noticias.yml --json status -q '[.[]|select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending")]|length')
+          if [ "$EN_MARCHA" != "0" ]; then echo "hay una corrida en marcha; la próxima vigilada lo retoma"; exit 0; fi
+          echo "hay respuestas 'malo' sin procesar: lanzo los reemplazos"
+          gh workflow run noticias.yml -f cantidad=0 -f tanda= -f solo= -f correccion=
