@@ -1,0 +1,189 @@
+"""Publica en Instagram (Reels) los videos que aprobaste respondiendo 'ok' en Telegram. Solo librería estándar.
+Video: se sube directo a Meta (carga reanudable). Portada: se aloja unos segundos en la rama temporal 'ig-tmp' (se borra al terminar)."""
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+
+import bandeja
+
+V = "v23.0"
+GRAPH = f"https://graph.facebook.com/{V}"
+REPO = os.environ.get("GITHUB_REPOSITORY", "zoskigringo-Creador/noticias-paraguay-videos")
+
+
+class ErrorIG(Exception):
+    pass
+
+
+def _tok():
+    return os.environ["IG_ACCESS_TOKEN"].strip()
+
+
+def _uid():
+    return os.environ["IG_USER_ID"].strip()
+
+
+def _pedir(req, timeout=120):
+    try:
+        return json.load(urllib.request.urlopen(req, timeout=timeout))
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read().decode()).get("error", {}).get("message", "")
+        except Exception:
+            msg = ""
+        raise ErrorIG(f"Instagram respondió {e.code}: {msg[:250]}")
+    except Exception as e:
+        raise ErrorIG(f"no pude hablar con Instagram ({type(e).__name__})")
+
+
+def ig_post(ruta, **params):
+    params["access_token"] = _tok()
+    return _pedir(urllib.request.Request(f"{GRAPH}/{ruta}", data=urllib.parse.urlencode(params).encode()))
+
+
+def ig_get(ruta, **params):
+    params["access_token"] = _tok()
+    return _pedir(urllib.request.Request(f"{GRAPH}/{ruta}?{urllib.parse.urlencode(params)}"))
+
+
+def decir(texto):
+    try:
+        bandeja.telegram("sendMessage", chat_id=bandeja._chat(), text=texto[:4000], disable_web_page_preview="true")
+    except Exception as e:
+        print("   ! no pude avisar por Telegram:", type(e).__name__)
+
+
+def bajar_archivos(origen, destino):
+    """Trae del artefacto 'videos' de la corrida que generó el video el mp4 y la portada. Devuelve (ruta_video, ruta_portada|None)."""
+    run_id = origen.get("run_id")
+    if not run_id or not origen.get("video"):
+        raise ErrorIG("este video es de antes de que existiera la publicación automática; subilo a mano")
+    sal = subprocess.run(["gh", "api", f"repos/{REPO}/actions/runs/{run_id}/artifacts", "--jq", '.artifacts[]|select(.name=="videos" and .expired==false)|.id'],
+                         capture_output=True, text=True)
+    aid = (sal.stdout.split() or [""])[0]
+    if not aid:
+        raise ErrorIG("los videos de esa corrida ya no están disponibles (se guardan 3 días); subilo a mano")
+    zpath = os.path.join(destino, "v.zip")
+    with open(zpath, "wb") as f:
+        r = subprocess.run(["gh", "api", f"repos/{REPO}/actions/artifacts/{aid}/zip"], stdout=f, stderr=subprocess.PIPE)
+    if r.returncode != 0:
+        raise ErrorIG("no pude bajar el video guardado de GitHub")
+    with zipfile.ZipFile(zpath) as z:
+        z.extractall(destino)
+    def buscar(nombre):
+        for base, _, fs in os.walk(destino):
+            if nombre in fs:
+                return os.path.join(base, nombre)
+    video = buscar(origen["video"])
+    if not video:
+        raise ErrorIG("no encontré el archivo del video en la copia guardada")
+    return video, (buscar(origen["portada"]) if origen.get("portada") else None)
+
+
+def alojar_portada(ruta):
+    """Sube la portada a la rama temporal ig-tmp (un solo commit, sin historial) y devuelve su URL pública directa."""
+    nombre = f"portada_{int(time.time())}.jpg"
+    d = tempfile.mkdtemp()
+    try:
+        shutil.copy(ruta, os.path.join(d, nombre))
+        tok = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN", "")
+        for c in (["init", "-q", "-b", "ig-tmp"], ["config", "user.name", "bot-noticias"], ["config", "user.email", "bot@users.noreply.github.com"],
+                  ["add", nombre], ["commit", "-q", "-m", "portada temporal"],
+                  ["push", "-q", "-f", f"https://x-access-token:{tok}@github.com/{REPO}.git", "ig-tmp"]):
+            r = subprocess.run(["git", "-C", d] + c, capture_output=True, text=True)
+            if r.returncode != 0:
+                raise ErrorIG("no pude alojar la portada temporalmente")
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    url = f"https://raw.githubusercontent.com/{REPO}/ig-tmp/{nombre}"
+    for _ in range(12):
+        try:
+            if urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=15).status == 200:
+                return url
+        except Exception:
+            pass
+        time.sleep(5)
+    raise ErrorIG("la portada alojada no quedó accesible")
+
+
+def borrar_portada():
+    subprocess.run(["gh", "api", "-X", "DELETE", f"repos/{REPO}/git/refs/heads/ig-tmp"], capture_output=True)
+
+
+def publicar_reel(video, portada_url, texto):
+    params = {"media_type": "REELS", "upload_type": "resumable", "caption": texto, "share_to_feed": "true"}
+    if portada_url:
+        params["cover_url"] = portada_url
+    cont = ig_post(f"{_uid()}/media", **params)["id"]
+    datos = open(video, "rb").read()
+    req = urllib.request.Request(f"https://rupload.facebook.com/ig-api-upload/{V}/{cont}", data=datos, method="POST",
+                                 headers={"Authorization": f"OAuth {_tok()}", "offset": "0", "file_size": str(len(datos))})
+    res = _pedir(req, timeout=300)
+    if not res.get("success", True):
+        raise ErrorIG("Instagram no aceptó la subida del video")
+    estado = ""
+    for _ in range(60):                                   # hasta ~10 minutos procesando
+        st = ig_get(cont, fields="status_code,status")
+        estado = st.get("status_code", "")
+        if estado == "FINISHED":
+            break
+        if estado in ("ERROR", "EXPIRED"):
+            raise ErrorIG(f"Instagram no pudo procesar el video ({st.get('status', estado)})")
+        time.sleep(10)
+    else:
+        raise ErrorIG("Instagram tardó demasiado en procesar el video")
+    media = ig_post(f"{_uid()}/media_publish", creation_id=cont)["id"]
+    return media
+
+
+def main():
+    pend = bandeja.aprobaciones_pendientes()
+    if not pend:
+        print("no hay aprobaciones pendientes")
+        return
+    apro = bandeja._json(bandeja.APROBACIONES, {"items": []})
+    for item in apro["items"]:
+        if item.get("estado") != "pendiente":
+            continue
+        titulo = item.get("titulo", "")[:90]
+        item["estado"] = "publicando"
+        bandeja._guardar(bandeja.APROBACIONES, apro)
+        decir(f"Recibí tu aprobación. Publico en Instagram: «{titulo}». Puede tardar unos minutos.")
+        d = tempfile.mkdtemp()
+        try:
+            origen = item.get("origen") or {}
+            video, portada = bajar_archivos(origen, d)
+            url_portada = alojar_portada(portada) if portada else None
+            media = publicar_reel(video, url_portada, origen.get("ig", "") or titulo)
+            item["estado"] = "publicado"
+            item["media_id"] = media
+            bandeja._guardar(bandeja.APROBACIONES, apro)
+            try:
+                link = ig_get(media, fields="permalink").get("permalink", "")
+            except ErrorIG:
+                link = ""
+            decir(f"Publicado en Instagram: «{titulo}»\n{link}")
+        except ErrorIG as e:
+            item["estado"] = "error"
+            item["detalle"] = str(e)[:300]
+            bandeja._guardar(bandeja.APROBACIONES, apro)
+            decir(f"No pude publicar «{titulo}» en Instagram: {e}. Respondé «ok» de nuevo al video para reintentar.")
+        except Exception as e:
+            item["estado"] = "error"
+            item["detalle"] = f"{type(e).__name__}: {str(e)[:200]}"
+            bandeja._guardar(bandeja.APROBACIONES, apro)
+            decir(f"No pude publicar «{titulo}» en Instagram por un error inesperado ({type(e).__name__}). Respondé «ok» de nuevo para reintentar.")
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+            borrar_portada()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,34 +1,46 @@
-name: Vigilar respuestas "malo"
+name: Vigilar Telegram (malo / ok)
 
-# Cada ~10 minutos mira (en segundos y sin gastar nada) si respondiste "malo" a un video en Telegram.
-# Si hay una respuesta sin procesar y no hay otra corrida en marcha, lanza solo los reemplazos.
+# Cada ~10 minutos lee tus respuestas en Telegram:
+#  - "malo ..."  -> anota el video para rehacerlo y lanza la corrida de reemplazos
+#  - "ok" / "publicar" -> publica ese video en Instagram (Reel con su portada y su descripción)
 on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 concurrency:
-  group: vigilar-malos
+  group: vigilar-telegram
   cancel-in-progress: false
 
 jobs:
   vigilar:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Mirar si hay respuestas "malo" pendientes
+      - name: Leer Telegram, publicar lo aprobado y lanzar reemplazos
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
         run: |
-          if [ "$(python3 src/hay_malos.py)" != "true" ]; then echo "nada pendiente"; exit 0; fi
-          EN_MARCHA=$(gh run list --workflow noticias.yml --json status -q '[.[]|select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending")]|length')
-          if [ "$EN_MARCHA" != "0" ]; then echo "hay una corrida en marcha; la próxima vigilada lo retoma"; exit 0; fi
-          echo "hay respuestas 'malo' sin procesar: lanzo los reemplazos"
-          gh workflow run noticias.yml -f cantidad=0 -f tanda= -f solo= -f correccion=
+          EN_MARCHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/noticias.yml/runs?per_page=10" -q '[.workflow_runs[]|select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending")]|length')
+          if [ "$EN_MARCHA" != "0" ]; then echo "hay una corrida de videos en marcha; lo retomo en la próxima vigilada"; exit 0; fi
+          python3 src/bandeja.py
+          if python3 -c "import sys; sys.path.insert(0,'src'); import bandeja; sys.exit(0 if bandeja.aprobaciones_pendientes() else 1)"; then
+            python3 src/publicar_ig.py || echo "la publicación terminó con error (ya se avisó por Telegram)"
+          fi
+          git config user.name "bot-noticias"; git config user.email "bot@users.noreply.github.com"
+          git add data/feedback.json data/aprobaciones.json
+          git diff --cached --quiet || { git commit -q -m "bandeja de Telegram"; git pull -q --rebase -X theirs origin main && git push -q origin main || echo "no pude guardar el estado"; }
+          if python3 -c "import sys; sys.path.insert(0,'src'); import bandeja; sys.exit(0 if bandeja.malos_pendientes() else 1)"; then
+            echo "hay videos marcados como malos: lanzo los reemplazos"
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/noticias.yml/dispatches" -f ref=main -f 'inputs[cantidad]=0' -f 'inputs[tanda]=' -f 'inputs[solo]=' -f 'inputs[correccion]='
+          fi

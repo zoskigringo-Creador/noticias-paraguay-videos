@@ -59,7 +59,7 @@ def _registrar(r):
             d = json.load(open(ENVIADOS))
         except Exception:
             d = {}
-        d[mid] = {"url": _CTX["url"], "titulo": _CTX.get("titulo", "")[:200]}
+        d[mid] = {k: v for k, v in _CTX.items() if v}
         for k in list(d)[:-400]:
             d.pop(k, None)
         json.dump(d, open(ENVIADOS, "w"), ensure_ascii=False)
@@ -123,7 +123,10 @@ def _documento(ruta, leyenda, intentos=4):
 
 def enviar_video(ruta, titulo, descripcion, hashtags, fuente_url, motivo="", portada=None, texto_tiktok="", texto_instagram=""):
     chat = chat_id()
-    _CTX.update({"url": fuente_url, "titulo": titulo})
+    ig_texto = texto_instagram or f"{descripcion}\n\n{' '.join(hashtags)}"
+    _CTX.clear()
+    _CTX.update({"url": fuente_url, "titulo": titulo[:200], "run_id": os.environ.get("GITHUB_RUN_ID", ""),
+                 "video": os.path.basename(ruta), "portada": os.path.basename(portada) if portada else "", "ig": ig_texto[:2200]})
     ancho, alto, dur = _medidas(ruta)
     r = None
     for intento in range(1, 4):                     # la subida a veces se corta por la red: se reintenta

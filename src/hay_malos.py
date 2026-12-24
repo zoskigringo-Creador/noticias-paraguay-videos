@@ -12,6 +12,13 @@ PALABRAS = re.compile(r"\b(malo|mala|mal|feo|fea|no me gust\w*|no sirve|no va|re
 
 def main():
     try:
+        est = json.load(open(os.path.join(RAIZ, "data", "feedback.json")))
+        if any(not m.get("hecho", True) for m in est.get("malos", [])):
+            print("true")
+            return
+    except Exception:
+        pass
+    try:
         tok = os.environ["TELEGRAM_BOT_TOKEN"].strip()
         chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip() or open(os.path.join(RAIZ, "data", "chat_id.txt")).read().strip()
         try:
