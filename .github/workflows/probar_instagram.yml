@@ -1,0 +1,29 @@
+name: Probar Instagram (solo lectura)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Preguntar a Instagram quién es esta cuenta (no publica nada)
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.parse, urllib.error
+          tok = os.environ["IG_ACCESS_TOKEN"].strip(); uid = os.environ["IG_USER_ID"].strip()
+          print("largo del token:", len(tok), "| empieza con:", tok[:2] + "…")
+          def pedir(host, ruta, campos):
+              q = urllib.parse.urlencode({"fields": campos, "access_token": tok})
+              try:
+                  return json.load(urllib.request.urlopen(f"https://{host}/v23.0/{ruta}?{q}", timeout=30))
+              except urllib.error.HTTPError as e:
+                  return {"error_http": e.code, "detalle": json.loads(e.read().decode() or "{}").get("error", {}).get("message", "")[:200]}
+          for host in ("graph.instagram.com", "graph.facebook.com"):
+              print(host, "me:", pedir(host, "me", "id,username"))
+              print(host, "cuenta:", pedir(host, uid, "id,username,account_type,media_count"))
+          PY
