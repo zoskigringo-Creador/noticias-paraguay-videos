@@ -23,7 +23,15 @@ jobs:
                   return json.load(urllib.request.urlopen(f"https://{host}/v23.0/{ruta}?{q}", timeout=30))
               except urllib.error.HTTPError as e:
                   return {"error_http": e.code, "detalle": json.loads(e.read().decode() or "{}").get("error", {}).get("message", "")[:200]}
-          for host in ("graph.instagram.com", "graph.facebook.com"):
-              print(host, "me:", pedir(host, "me", "id,username"))
-              print(host, "cuenta:", pedir(host, uid, "id,username,account_type,media_count"))
+          h = "graph.facebook.com"
+          print("me:", pedir(h, "me", "id,name"))
+          print("cuenta:", pedir(h, uid, "id,username,media_count"))
+          print("publicando permitido:", pedir(h, uid + "/content_publishing_limit", "quota_usage,config"))
+          # vencimiento del token (debug_token con el propio token)
+          q = urllib.parse.urlencode({"input_token": tok, "access_token": tok})
+          try:
+              d = json.load(urllib.request.urlopen(f"https://{h}/debug_token?{q}", timeout=30)).get("data", {})
+              print("token:", {k: d.get(k) for k in ("type", "is_valid", "expires_at", "data_access_expires_at", "scopes")})
+          except urllib.error.HTTPError as e:
+              print("debug_token:", e.code, e.read().decode()[:200])
           PY
