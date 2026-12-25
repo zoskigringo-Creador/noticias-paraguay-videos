@@ -93,68 +93,103 @@ def bajar_archivos(origen, destino):
     return video, (buscar(origen["portada"]) if origen.get("portada") else None)
 
 
-def alojar_portada(ruta):
-    """Sube la portada a la rama temporal ig-tmp (un solo commit, sin historial) y devuelve su URL pública directa."""
-    nombre = f"portada_{int(time.time())}.jpg"
+def alojar_archivos(rutas):
+    """Sube archivos a la rama temporal ig-tmp (un solo commit, sin historial) y devuelve sus URL públicas directas."""
     d = tempfile.mkdtemp()
+    nombres = []
     try:
-        shutil.copy(ruta, os.path.join(d, nombre))
+        for r in rutas:
+            n = f"{int(time.time())}_{len(nombres)}_{os.path.basename(r)}"
+            shutil.copy(r, os.path.join(d, n))
+            nombres.append(n)
         tok = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN", "")
         for c in (["init", "-q", "-b", "ig-tmp"], ["config", "user.name", "bot-noticias"], ["config", "user.email", "bot@users.noreply.github.com"],
-                  ["add", nombre], ["commit", "-q", "-m", "portada temporal"],
+                  ["add", "."], ["commit", "-q", "-m", "archivos temporales"],
                   ["push", "-q", "-f", f"https://x-access-token:{tok}@github.com/{REPO}.git", "ig-tmp"]):
             r = subprocess.run(["git", "-C", d] + c, capture_output=True, text=True)
             if r.returncode != 0:
-                raise ErrorIG("no pude alojar la portada temporalmente")
+                raise ErrorIG("no pude alojar los archivos temporalmente")
     finally:
         shutil.rmtree(d, ignore_errors=True)
-    url = f"https://raw.githubusercontent.com/{REPO}/ig-tmp/{nombre}"
-    for _ in range(12):
-        try:
-            if urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=15).status == 200:
-                return url
-        except Exception:
-            pass
-        time.sleep(5)
-    raise ErrorIG("la portada alojada no quedó accesible")
+    urls = [f"https://raw.githubusercontent.com/{REPO}/ig-tmp/{n}" for n in nombres]
+    for url in urls:
+        for _ in range(12):
+            try:
+                if urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=15).status == 200:
+                    break
+            except Exception:
+                pass
+            time.sleep(5)
+        else:
+            raise ErrorIG("el archivo alojado no quedó accesible")
+    return urls
+
+
+def alojar_portada(ruta):
+    return alojar_archivos([ruta])[0]
 
 
 def borrar_portada():
     subprocess.run(["gh", "api", "-X", "DELETE", f"repos/{REPO}/git/refs/heads/ig-tmp"], capture_output=True)
 
 
-def publicar_reel(video, portada_url, texto):
-    params = {"media_type": "REELS", "upload_type": "resumable", "caption": texto, "share_to_feed": "true", "is_ai_generated": "true"}
-    if portada_url:
-        params["cover_url"] = portada_url
+def _ficha(video):
     try:
-        cont = ig_post(f"{_uid()}/media", **params)["id"]
-    except ErrorIG as e:
-        if "ai_generated" not in str(e).lower():
-            raise
-        print("   ! Instagram no aceptó la etiqueta de IA; publico sin ella:", e)
-        params.pop("is_ai_generated")
-        cont = ig_post(f"{_uid()}/media", **params)["id"]
-        decir("Aviso: Instagram no aceptó la etiqueta de IA por API en este video; agregala a mano (Editar, Etiqueta de IA).")
-    datos = open(video, "rb").read()
-    req = urllib.request.Request(f"https://rupload.facebook.com/ig-api-upload/{V}/{cont}", data=datos, method="POST",
-                                 headers={"Authorization": f"OAuth {_tok()}", "offset": "0", "file_size": str(len(datos))})
-    res = _pedir(req, timeout=300)
-    if not res.get("success", True):
-        raise ErrorIG("Instagram no aceptó la subida del video")
-    estado = ""
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name,profile,width,height,r_frame_rate,pix_fmt,sample_rate,channels,bit_rate:format=duration,size,bit_rate",
+                            "-of", "compact=p=0", video], capture_output=True, text=True)
+        print("   ficha del video:\n" + "\n".join("     " + x for x in r.stdout.strip().splitlines()))
+    except Exception as e:
+        print("   (sin ficha:", type(e).__name__, ")")
+
+
+def _esperar(cont):
     for _ in range(60):                                   # hasta ~10 minutos procesando
         st = ig_get(cont, fields="status_code,status")
         estado = st.get("status_code", "")
         if estado == "FINISHED":
-            break
+            return
         if estado in ("ERROR", "EXPIRED"):
             raise ErrorIG(f"Instagram no pudo procesar el video ({st.get('status', estado)})")
         time.sleep(10)
-    else:
-        raise ErrorIG("Instagram tardó demasiado en procesar el video")
-    media = ig_post(f"{_uid()}/media_publish", creation_id=cont)["id"]
-    return media
+    raise ErrorIG("Instagram tardó demasiado en procesar el video")
+
+
+def _params(texto, portada_url, **extra):
+    params = {"media_type": "REELS", "caption": texto, "share_to_feed": "true", "is_ai_generated": "true", **extra}
+    if portada_url:
+        params["cover_url"] = portada_url
+    return params
+
+
+def _crear_contenedor(params):
+    try:
+        return ig_post(f"{_uid()}/media", **params)["id"]
+    except ErrorIG as e:
+        if "ai_generated" not in str(e).lower():
+            raise
+        print("   ! Instagram no aceptó la etiqueta de IA; publico sin ella:", e)
+        params = {k: v for k, v in params.items() if k != "is_ai_generated"}
+        decir("Aviso: Instagram no aceptó la etiqueta de IA por API en este video; agregala a mano (Editar, Etiqueta de IA).")
+        return ig_post(f"{_uid()}/media", **params)["id"]
+
+
+def publicar_reel(video, portada_url, texto, portada_ruta=None):
+    _ficha(video)
+    cont = _crear_contenedor(_params(texto, portada_url, upload_type="resumable"))
+    datos = open(video, "rb").read()
+    req = urllib.request.Request(f"https://rupload.facebook.com/ig-api-upload/{V}/{cont}", data=datos, method="POST",
+                                 headers={"Authorization": f"OAuth {_tok()}", "offset": "0", "file_size": str(len(datos))})
+    try:
+        res = _pedir(req, timeout=300)
+        if not res.get("success", True):
+            raise ErrorIG("Instagram no aceptó la subida del video")
+        _esperar(cont)
+    except ErrorIG as e:
+        print("   ! la subida directa falló:", e, "-> pruebo pasando el video por enlace")
+        urls = alojar_archivos([video] + ([portada_ruta] if portada_ruta else []))
+        cont = _crear_contenedor(_params(texto, urls[1] if portada_ruta else None, video_url=urls[0]))
+        _esperar(cont)
+    return ig_post(f"{_uid()}/media_publish", creation_id=cont)["id"]
 
 
 def _fb_pagina():
@@ -243,7 +278,7 @@ def main():
             url_portada = alojar_portada(portada) if portada else None
             texto = origen.get("ig", "") or titulo
             if not item.get("media_id"):
-                media = publicar_reel(video, url_portada, texto)
+                media = publicar_reel(video, url_portada, texto, portada)
                 item["estado"] = "publicado"
                 item["media_id"] = media
                 bandeja._guardar(bandeja.APROBACIONES, apro)
