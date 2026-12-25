@@ -1,5 +1,5 @@
 {
- "offset": 959002747,
+ "offset": 959002750,
  "malos": [
   {
    "titulo": "El nuevo look de Gustavo Gómez",
@@ -60,6 +60,13 @@
    "titulo": "Navidad en prisión para Santiago Peña",
    "motivo": "malo, la noticia dice nueva imputacion ya que no solo fue imputado por eso si no por el caso de ueno bank tambien por favor hazlo de vuelta",
    "fecha": "2026-12-24 21:14"
+  },
+  {
+   "titulo": "Archivo original Full HD 1080x1920 (el que tenés que subir a TikTok/Reels)",
+   "motivo": "Malo, habla de orlando gil al comienzo y luego de jose ayala y no dice que documento es. Vuelve a re ahcer por favor esa noticia de jose ayala y que no tenga acento argentino, dice sha shego. El  tono siempre manteniendo el que tenemos.",
+   "fecha": "2026-12-25 14:44",
+   "hecho": false,
+   "url": "https://www.popular.com.py/2026/12/25/video-orlando-gill-festejo-con-todo-jey-el-cumple-de-su-retono/"
   }
  ]
 }
