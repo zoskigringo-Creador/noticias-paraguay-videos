@@ -84,6 +84,12 @@ def relacionadas_de(n, todas, ia_tambien=True):
                     urls.append(u)
         except Exception as e:
             print(f"   ! relacionadas ({nombre}):", e)
+    if not urls:                                    # una segunda búsqueda con las primeras palabras del título (suele traer más notas del mismo hecho)
+        try:
+            corto = " ".join(n["titulo"].split()[:7])
+            urls += [u for u in noticias.google_noticias(corto, n["url"], maximo=5) if u not in urls and u != n["url"]]
+        except Exception as e:
+            print("   ! relacionadas (Google, título corto):", e)
     print(f"   notas del mismo hecho en otros diarios: {len(urls)}")
     return urls[:7]
 
