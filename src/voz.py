@@ -27,9 +27,11 @@ _ULTIMA = [0.0]      # momento de la última llamada de voz: el cupo gratis perm
 ESTILO = ("Leé este texto como un locutor joven de redes sociales de Paraguay: voz natural, cálida y cercana, "
           "con energía y ritmo ágil, pausas cortas en las comas y puntos, entonación que cambia (nada monótono ni robótico), "
           "y un poco más de emoción en el gancho inicial y en la pregunta final. "
+          "Pronunciá con acento paraguayo neutro: la «ll» y la «y» suenan como una «y» suave, NUNCA como «sh» o «zh» (nada de entonación argentina ni rioplatense); mantené el mismo tono natural y cálido. "
           "No leas estas indicaciones en voz alta: empezá directamente con la primera palabra de la transcripción.\n\nTRANSCRIPCIÓN:\n")
 ESTILO_FUTBOL = ("Leé este texto como un relator de fútbol paraguayo joven, entusiasta, con pasión y ritmo, "
                  "pero natural y sin gritar de más; la entonación sube en las jugadas y los resultados. "
+                 "Pronunciá con acento paraguayo neutro: la «ll» y la «y» suenan como una «y» suave, NUNCA como «sh» o «zh» (nada de entonación argentina ni rioplatense); mantené el mismo tono natural y cálido. "
                  "No leas estas indicaciones en voz alta: empezá directamente con la primera palabra de la transcripción.\n\nTRANSCRIPCIÓN:\n")
 
 
@@ -242,7 +244,7 @@ def _quitar_preambulo(texto, mp3):
         return False, duracion(mp3)
 
 
-_PALABRAS_DE_ESTILO = ("locutor", "transcripcion", "indicaciones", "monotono", "robotico", "entonacion", "relator", "gancho")
+_PALABRAS_DE_ESTILO = ("locutor", "rioplatense", "pronuncia", "transcripcion", "indicaciones", "monotono", "robotico", "entonacion", "relator", "gancho")
 
 
 def _verificar(texto, mp3):

@@ -122,12 +122,16 @@ def componer_vertical(im, fx=0.5, caja=None):
     esc, nw, nh = _escala_completa(w, h)       # la foto ENTERA (sin recortar a los costados), a todo el ancho
     fg = im.resize((nw, nh), Image.LANCZOS)
     x0, y0 = (W - nw) // 2, (H - nh) // 2
-    borde = min(46, nh // 8)                   # transición suave arriba y abajo
+    borde = min(46, nh // 8)                   # transición suave arriba y abajo...
+    arriba = not (caja and caja[1] < 0.12)     # ...salvo donde hay una cabeza/lo importante pegado al borde: ahí la foto no se difumina
+    abajo = not (caja and caja[3] > 0.90)
     mascara = Image.new("L", (nw, nh), 255)
     for k in range(borde):
         v = int(255 * (k + 1) / borde)
-        ImageDraw.Draw(mascara).line([(0, k), (nw, k)], fill=v)
-        ImageDraw.Draw(mascara).line([(0, nh - 1 - k), (nw, nh - 1 - k)], fill=v)
+        if arriba:
+            ImageDraw.Draw(mascara).line([(0, k), (nw, k)], fill=v)
+        if abajo:
+            ImageDraw.Draw(mascara).line([(0, nh - 1 - k), (nw, nh - 1 - k)], fill=v)
     fondo.paste(fg, (x0, y0), mascara)
     return fondo
 
