@@ -1,54 +1,6 @@
 {
-"https://www.extra.com.py/actualidad/labriegos-de-ybyrarobana-donaron-queso-banana-y-gallina-casera-de-su-produccion": {
-"t": 1797976137.740106,
-"motivo": "2 imágenes"
-},
-"https://www.ultimahora.com/lo-que-tenes-que-saber-rio-paraguay-llegaria-a-9-95-metros-paraguay-se-levanta-y-concepcion-en-emergencia": {
-"t": 1797976176.772361,
-"motivo": "1 imágenes"
-},
-"https://www.telefuturo.com.py/que-ningun-nino-se-quede-sin-navidad-regalemos-una-sonrisa-a-quienes-hoy-nos-necesitan": {
-"t": 1797976191.224678,
-"motivo": "1 imágenes"
-},
-"https://d10.ultimahora.com/diego-gomez-esta-en-el-equipo-ideal-de-la-semana": {
-"t": 1797976521.43178,
-"motivo": "1 imágenes"
-},
-"https://www.extra.com.py/actualidad/vecinos-de-itapua-se-unieron-y-arreglaron-todita-la-casa-a-un-abuelito": {
-"t": 1797976598.960451,
-"motivo": "2 imágenes"
-},
-"http://www.lanacion.com.py/pais/2026/12/22/paraguay-escala-10-posiciones-entre-las-mejores-cocinas-del-mundo-segun-tasteatlas/": {
-"t": 1797976634.858197,
-"motivo": "1 imágenes"
-},
 "https://www.extra.com.py/fama/sanie-lloro-al-donar-los-juguetes-de-sus-mellis-a-ninos-damnificados": {
 "t": 1798054059.825288,
-"motivo": "sin fotos"
-},
-"http://www.lanacion.com.py/politica/2026/12/22/un-plato-de-solidaridad-llevo-mas-de-1100-comidas-a-familias-afectadas-por-la-crecida-del-rio/": {
-"t": 1797977600.341774,
-"motivo": "2 imágenes"
-},
-"https://www.ultimahora.com/imparable-crecimiento-de-los-rios-deja-sin-hogar-a-mas-de-50-000-ninos-y-adolescentes": {
-"t": 1797978061.949415,
-"motivo": "1 imágenes"
-},
-"https://www.extra.com.py/fama/paraguay-se-levanta-ya-juntaron-13-000-kilos-de-comida-para-los-damnificados-y-se-van-sumando-mas-solidarios": {
-"t": 1797978072.809508,
-"motivo": "sin fotos"
-},
-"http://www.lanacion.com.py/negocios/2026/12/22/arp-llama-a-productores-de-todo-el-pais-a-recibir-ganado-de-zonas-inundadas/": {
-"t": 1797978089.854919,
-"motivo": "1 imágenes"
-},
-"https://www.latribuna.com.py/negocios/economia/2026/12/22/suben-los-precios-de-alimentos-a-dos-dias-de-nochebuena/": {
-"t": 1797978111.726961,
-"motivo": "1 imágenes"
-},
-"https://www.abc.com.py/deportes/polideportivo/2026/12/22/1-2-el-lazio-conquista-la-supercopa-ante-el-inter-y-levanta-un-titulo-siete-anos-despues/": {
-"t": 1797978162.59796,
 "motivo": "sin fotos"
 },
 "https://www.npy.com.py/noticias/nacionales/solidaridad-en-medio-de-las-inundaciones-una-olla-popular-alimenta-a-70-familias": {
@@ -626,5 +578,41 @@
 "https://www.abc.com.py/nacionales/2026/12/25/incendio-en-san-lorenzo-durante-navidad-familia-sospecha-de-la-pirotecnia/": {
 "t": 1798226416.54611,
 "motivo": "1 imágenes"
+},
+"http://www.lanacion.com.py/pais/2026/12/25/inundaciones-senepa-refuerza-controles-contra-el-dengue-en-44-albergues-de-todo-el-pais/": {
+"t": 1798237456.224144,
+"motivo": "2 imágenes"
+},
+"https://www.extra.com.py/fama/papa-noel-le-trajo-un-auto-nuevo-a-modelo-caacupena": {
+"t": 1798237473.995277,
+"motivo": "1 imágenes"
+},
+"https://d10.ultimahora.com/ir-a-cerro-porteno-era-un-deseo-de-gaspar-servio": {
+"t": 1798237488.048499,
+"motivo": "2 imágenes"
+},
+"https://www.abc.com.py/policiales/2026/12/25/denuncian-muerte-de-interno-hipertenso-en-carcel-de-emboscada/": {
+"t": 1798237496.570242,
+"motivo": "sin fotos"
+},
+"https://www.abc.com.py/economia/2026/12/25/bitcoin-y-autocustodia-que-debe-saber-un-principiante-antes-de-guardar-sus-fondos-en-una-billetera/": {
+"t": 1798237522.089697,
+"motivo": "1 imágenes"
+},
+"http://www.lanacion.com.py/negocios/2026/12/25/hoteles-encarnacenos-alcanzan-90-de-reservas-para-ano-nuevo-y-navidad-llega-al-40/": {
+"t": 1798237544.056467,
+"motivo": "1 imágenes"
+},
+"https://www.ultimahora.com/calor-extremo-con-termica-superior-a-47-c-dara-paso-a-lluvias-y-a-un-leve-descenso-de-temperatura": {
+"t": 1798237562.749126,
+"motivo": "sin fotos"
+},
+"https://www.ultimahora.com/caf-aprueba-prestamo-de-usd-263-millones-a-la-ande-para-linea-de-transmision-emboscada-horqueta": {
+"t": 1798237582.574429,
+"motivo": "sin fotos"
+},
+"https://www.5dias.com.py/article/comercio-y-servicios-aportaron-el-71-de-los-impuestos-internos-hasta-noviembre": {
+"t": 1798237596.875812,
+"motivo": "sin fotos"
 }
 }
