@@ -4,9 +4,7 @@ name: Vigilar Telegram (malo / ok)
 #  - "malo ..."  -> anota el video para rehacerlo y lanza la corrida de reemplazos
 #  - "ok" / "publicar" -> publica ese video en Instagram (Reel con su portada y su descripción)
 on:
-  schedule:
-    - cron: "*/10 * * * *"
-  workflow_dispatch:
+  workflow_dispatch:      # el cron se pasó al "Vigilante continuo" (este queda solo para lanzarlo a mano)
 
 permissions:
   contents: write
