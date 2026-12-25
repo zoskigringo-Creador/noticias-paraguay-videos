@@ -148,6 +148,8 @@ def elegir(noticias, tendencias, cantidad, mas_leidas=None, ya_enviadas=None):
     max_fut = max(1, min(2, cantidad // 3 + 1))     # fútbol: tope de 2 por tanda
     leidas = set(mas_leidas or [])
     lista = _intercalar(noticias, 150)
+    extra = os.environ.get("INDICACIONES", "").strip()
+    extra = ("\n- INDICACIÓN DEL EDITOR PARA ESTA TANDA (prioridad máxima, por encima de lo demás): " + extra) if extra else ""
     ya_txt = ("\nYa enviado hoy:\n" + "\n".join("- " + t for t in ya_enviadas[-14:])) if ya_enviadas else ""
     texto = "\n".join(f"{i}. [{n['fuente']}]{' [FUTBOL]' if n['futbol'] else ''}{' [MAS LEIDA]' if n['url'].split('?')[0] in leidas else ''}{_hace(n)} {n['titulo']}"
                       for i, n in enumerate(lista))
@@ -171,7 +173,7 @@ Reglas:
 - No repitas el tema ni la institución de lo ya enviado hoy, ni siquiera con un hecho distinto (por ejemplo, otra nota más de ANDE, de una crecida o del mismo jugador).{ya_txt}
 - PUNTAJE SEGÚN LO QUE MIDIÓ NUESTRO PROPIO CANAL (últimos días): subí (8-10) emergencias en curso con imágenes reales, historias de animales o de gente ayudándose, cambios concretos que afectan la vida diaria (cierres de frontera, cortes, nuevas medidas) y paraguayos que triunfan afuera (título, gol, fichaje grande). Bajá (3-5) el fútbol de rutina (sorteos, inhibiciones, fichajes menores, partidos sin gol histórico), las ofertas de supermercados, la inflación o cifras económicas sin efecto directo en el bolsillo, y la farándula o bienestar sin gancho fuerte: ahí la gente salta en los primeros 3 segundos.
 - Evitá tragedias con morbo, contenido sexual o muy sensible, y duplicados (si varias fuentes tratan lo mismo, elegí una sola vez).
-- Evitá notas de opinión, notas de archivo y noticias internacionales sin conexión con Paraguay.
+- Evitá notas de opinión, notas de archivo y noticias internacionales sin conexión con Paraguay.{extra}
 
 Noticias:
 {texto}

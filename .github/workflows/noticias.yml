@@ -38,6 +38,9 @@ on:
       correccion:
         description: "Con 'solo': indicación para el guion (ej: no es rulitos, es peinado libro)"
         default: ""
+      indicaciones:
+        description: "Indicación extra para elegir las noticias de esta tanda (ej: solo buenas noticias, nada de crímenes)"
+        default: ""
       tanda:
         description: "manana / mediodia / tarde / noche (vacío = automático)"
         default: ""
@@ -114,6 +117,7 @@ jobs:
           TANDA: ${{ github.event.inputs.tanda || steps.chk.outputs.slot }}
           SOLO: ${{ github.event.inputs.solo }}
           CORRECCION: ${{ github.event.inputs.correccion }}
+          INDICACIONES: ${{ github.event.inputs.indicaciones }}
           APORTES: ${{ github.event.inputs.aportes }}
         run: |
           if [ "$SOLO_REEMPLAZOS" = "true" ]; then CANTIDAD=0; fi
