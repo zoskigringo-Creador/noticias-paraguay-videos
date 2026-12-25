@@ -256,6 +256,8 @@ def main():
             m = re.search(r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)', html) or re.search(r"<title>([^<]+)", html)
             if m:
                 tit = re.sub(r"\s+", " ", m.group(1)).strip()
+                tit = re.sub(r"^[^/|]{2,25}\s[/|]\s+", "", tit)       # "La Nación / título" -> "título" (el prefijo arruina la búsqueda en otros diarios)
+                tit = re.sub(r"\s+[|–-]\s+[^|–-]{2,30}$", "", tit)
                 buscadas = [{"titulo": tit, "url": u, "fuente": u.split("/")[2].replace("www.", ""), "futbol": noticias.es_futbol(tit, u)}]
                 print(f"   encontrada en Google Noticias: {tit} ({u})")
                 break
