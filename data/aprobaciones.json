@@ -33,7 +33,7 @@
   {
    "titulo": "Nueva sucursal de Diesa en San Lorenzo",
    "fecha": "2026-12-25 14:44",
-   "estado": "error",
+   "estado": "pendiente",
    "origen": {
     "url": "https://www.ultimahora.com/diesa-inaugura-una-nueva-sucursal-en-san-lorenzo-y-amplia-su-red-de-atencion",
     "titulo": "Nueva sucursal de Diesa en San Lorenzo",
@@ -41,13 +41,12 @@
     "video": "manana_02.mp4",
     "portada": "manana_02_portada.jpg",
     "ig": "Diesa abrió un nuevo complejo gigante sobre Mariscal López con espacio para Volkswagen, Honda y taller propio.\n\n¿Te queda cerca esta sucursal? Contanos qué pensás.\n\n#Paraguay #SanLorenzo #Diesa #Volkswagen #Honda #AutosPy #Negocios #Noticias"
-   },
-   "detalle": "Instagram respondió 400: "
+   }
   },
   {
    "titulo": "Navidad bajo agua en Ñeembucú",
    "fecha": "2026-12-25 14:44",
-   "estado": "error",
+   "estado": "pendiente",
    "origen": {
     "url": "https://www.abc.com.py/clima/2026/12/25/una-nochebuena-bajo-el-agua-la-solidaridad-intento-devolver-la-esperanza-a-las-familias-damnificadas/",
     "titulo": "Navidad bajo agua en Ñeembucú",
@@ -55,8 +54,7 @@
     "video": "mediodia_01.mp4",
     "portada": "mediodia_01_portada.jpg",
     "ig": "Cientos de familias pasaron Nochebuena en albergues y carpas en Ñeembucú.\n\nContanos qué pensás abajo en los comentarios.\n\n#Paraguay #Ñeembucú #Pilar #Inundaciones #Solidaridad #Navidad #Actualidad #Noticias"
-   },
-   "detalle": "Instagram respondió 400: "
+   }
   }
  ]
 }
