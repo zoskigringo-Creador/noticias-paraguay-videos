@@ -34,13 +34,19 @@ def _pedir(req, timeout=120):
     try:
         return json.load(urllib.request.urlopen(req, timeout=timeout))
     except urllib.error.HTTPError as e:
+        cuerpo = ""
         try:
-            msg = json.loads(e.read().decode()).get("error", {}).get("message", "")
+            cuerpo = e.read().decode("utf-8", "replace")
+            j = json.loads(cuerpo)
+            er = j.get("error", {}) if isinstance(j, dict) else {}
+            di = j.get("debug_info", {}) if isinstance(j, dict) else {}
+            msg = " ".join(str(x) for x in (er.get("error_user_title"), er.get("error_user_msg"), er.get("message"), di.get("message"), di.get("type")) if x)
         except Exception:
             msg = ""
-        raise ErrorIG(f"Instagram respondió {e.code}: {msg[:250]}")
+        print("   ! respuesta de Meta:", e.code, (cuerpo or "")[:400])
+        raise ErrorIG(f"Meta respondió {e.code}: {(msg or cuerpo or 'sin detalle')[:250]}")
     except Exception as e:
-        raise ErrorIG(f"no pude hablar con Instagram ({type(e).__name__})")
+        raise ErrorIG(f"no pude hablar con Meta ({type(e).__name__})")
 
 
 def ig_post(ruta, **params):
@@ -118,10 +124,18 @@ def borrar_portada():
 
 
 def publicar_reel(video, portada_url, texto):
-    params = {"media_type": "REELS", "upload_type": "resumable", "caption": texto, "share_to_feed": "true"}
+    params = {"media_type": "REELS", "upload_type": "resumable", "caption": texto, "share_to_feed": "true", "is_ai_generated": "true"}
     if portada_url:
         params["cover_url"] = portada_url
-    cont = ig_post(f"{_uid()}/media", **params)["id"]
+    try:
+        cont = ig_post(f"{_uid()}/media", **params)["id"]
+    except ErrorIG as e:
+        if "ai_generated" not in str(e).lower():
+            raise
+        print("   ! Instagram no aceptó la etiqueta de IA; publico sin ella:", e)
+        params.pop("is_ai_generated")
+        cont = ig_post(f"{_uid()}/media", **params)["id"]
+        decir("Aviso: Instagram no aceptó la etiqueta de IA por API en este video; agregala a mano (Editar, Etiqueta de IA).")
     datos = open(video, "rb").read()
     req = urllib.request.Request(f"https://rupload.facebook.com/ig-api-upload/{V}/{cont}", data=datos, method="POST",
                                  headers={"Authorization": f"OAuth {_tok()}", "offset": "0", "file_size": str(len(datos))})
@@ -178,7 +192,19 @@ def publicar_reel_facebook(video, texto):
     res = _pedir(req, timeout=300)
     if not res.get("success", True):
         raise ErrorIG("Facebook no aceptó la subida del video")
-    post(f"{pid}/video_reels", upload_phase="finish", video_id=vid, video_state="PUBLISHED", description=texto[:2200])
+    fin = dict(upload_phase="finish", video_id=vid, video_state="PUBLISHED", description=texto[:2200])
+    etiquetado = False
+    for extra in ({"is_ai_generated": "true"}, {"video_labels": json.dumps(["LABELED_AI_GENERATED"])}, {}):
+        try:
+            post(f"{pid}/video_reels", **fin, **extra)
+            etiquetado = bool(extra)
+            break
+        except ErrorIG as e:
+            if not extra:
+                raise
+            print("   ! Facebook no aceptó", list(extra), ":", e)
+    if not etiquetado:
+        decir("Aviso: Facebook no aceptó la etiqueta de IA por API en este video; agregala a mano en la publicación.")
     link = ""
     for _ in range(30):                                   # hasta ~5 minutos procesando
         try:
