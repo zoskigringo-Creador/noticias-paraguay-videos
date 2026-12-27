@@ -7,3 +7,4 @@ tmp/
 !assets/outro_sfx.wav
 !aportes/*.mp4
 !anuncios/**/*.mp4
+!aportes/voz_base_*.mp3
