@@ -81,10 +81,13 @@ def recibir():
             aprobs.append(a)
     est["offset"] = ultimo
     est["malos"] = (est.get("malos", []) + malos)[-100:]
-    vistos = {(i.get("origen") or {}).get("url") or i.get("titulo") for i in apro["items"] if i.get("estado") in ("pendiente", "publicando", "publicado")}
+    def _clave(x):
+        o = x.get("origen") or {}
+        return (o.get("url") or x.get("titulo"), o.get("run_id"), o.get("video"))      # otra versión (otra corrida) de la misma noticia SÍ se publica
+    vistos = {_clave(i) for i in apro["items"] if i.get("estado") in ("pendiente", "publicando", "publicado")}
     nuevas = []
     for a in aprobs:
-        clave = (a.get("origen") or {}).get("url") or a["titulo"]
+        clave = _clave(a)
         if clave not in vistos:
             vistos.add(clave)
             apro["items"].append(a)
