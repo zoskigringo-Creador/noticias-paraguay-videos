@@ -212,6 +212,9 @@ def main():
     ap.add_argument("--sin-telegram", action="store_true")
     ap.add_argument("--correccion", default="", help="indicación del editor para el guion de la noticia rehecha (con --solo)")
     ap.add_argument("--aportes", default="", help="videos propios del editor (carpeta aportes/, separados por coma) que abren el video; con --solo")
+    ap.add_argument("--voz-base", default="", help="audio de un video aprobado (carpeta aportes/): se conserva su voz y solo se cambia una frase (con --solo)")
+    ap.add_argument("--frase-vieja", default="", help="con --voz-base: lo que dice mal el audio (ej: doce millones)")
+    ap.add_argument("--frase-nueva", default="", help="con --voz-base: lo que debe decir (ej: mil doscientos millones)")
     ap.add_argument("--solo", default="", help="rehacer solo la noticia cuyo título contenga este texto (ignora el historial)")
     a = ap.parse_args()
     tanda = a.tanda or tanda_actual()
@@ -439,7 +442,11 @@ def main():
             n["motivo"] = (n.get("motivo", "") + f" | fotos: {resumen_fotos}").strip(" |")
             # la voz va DESPUÉS de confirmar que hay material: no se gasta cupo de voz en noticias que se descartan
             try:
-                palabras, dur = voz.sintetizar(g["guion"], n["futbol"], os.path.join(tmp, "voz.mp3"))
+                if a.voz_base:
+                    g["guion"], palabras, dur = voz.parchar(os.path.join(RAIZ, "aportes", a.voz_base), a.frase_vieja, a.frase_nueva,
+                                                           n["futbol"], os.path.join(tmp, "voz.mp3"), contexto=(ctx or "") + "\n" + n["titulo"])
+                else:
+                    palabras, dur = voz.sintetizar(g["guion"], n["futbol"], os.path.join(tmp, "voz.mp3"))
             finally:
                 _avisar_voz(n["titulo"], a)
             if dur < 14:                                   # un audio de pocos segundos es un audio cortado: no se publica

@@ -337,3 +337,94 @@ def sintetizar(texto, futbol, mp3):
                 os.remove(wav)
     print("   usando voz de respaldo (edge-tts)")
     return _edge_completo(texto, futbol, mp3)
+
+
+# ---------------------------------------------------------------- parche de una frase sobre una voz ya aprobada
+def parchar(base, vieja, nueva, futbol, mp3, contexto=""):
+    """Toma la voz de un video ya aprobado (`base`: audio del mp4) y cambia SOLO la oración donde dice `vieja`
+    por `nueva` (voz nueva de Gemini, mismo estilo). El resto del audio es el original, intacto.
+    Devuelve (guion, palabras con tiempos, duración)."""
+    import alineacion
+    import ia
+    rec = alineacion.reconocer(base)
+    if not rec:
+        raise RuntimeError("no pude reconocer el audio base")
+    nz = alineacion._norm
+    pal = [nz(w[0]) for w in rec]
+    ref = [nz(x) for x in vieja.split()] or ["millones"]
+    idx = None
+    for cand in (ref, ["12", "millones"], ["millones"]):
+        for i in range(len(pal) - len(cand) + 1):
+            if pal[i:i + len(cand)] == cand and rec[i][1] < rec[-1][2] * 0.6:
+                idx, n_ref = i, len(cand)
+                break
+        if idx is not None:
+            break
+    if idx is None:
+        raise RuntimeError(f"no encontré «{vieja}» al comienzo del audio: " + " ".join(w[0] for w in rec[:25]))
+    fin_oracion = lambda w: w[0].rstrip("»\"')").endswith((".", "?", "!"))
+    a = idx
+    while a > 0 and not fin_oracion(rec[a - 1]):
+        a -= 1
+    b = idx + n_ref - 1
+    while b < len(rec) - 1 and not fin_oracion(rec[b]):
+        b += 1
+    old_s = " ".join(w[0] for w in rec[a:b + 1])
+    new_s = " ".join(w[0] for w in rec[a:idx]) + " " + nueva + " " + " ".join(w[0] for w in rec[idx + n_ref:b + 1])
+    new_s = re.sub(r"\s+", " ", new_s).strip()
+    resto = rec[b + 1:]
+    print(f"   oración original: {old_s}\n   oración nueva:    {new_s}")
+    # --- voz nueva SOLO para esa oración (hasta 3 tomas revisadas)
+    voz_g = os.getenv("VOZ_GEMINI_FUTBOL" if futbol else "VOZ_GEMINI", VOZ_GEMINI_FUTBOL if futbol else VOZ_GEMINI_NORMAL)
+    wav, frag = mp3 + ".frag.wav", mp3 + ".frag.mp3"
+    for toma in range(1, 4):
+        if not _gemini_tts(new_s, voz_g, futbol, wav):
+            raise VozNoDisponible("Gemini no devolvió la oración corregida")
+        _recortar_y_ajustar(wav, frag)
+        ok, motivo, _ = _verificar(new_s, frag)
+        if ok:
+            break
+        print(f"   ! toma {toma} de la oración descartada: {motivo}")
+    else:
+        raise VozNoDisponible("la oración corregida no salió bien en 3 tomas")
+    # --- resto del audio original: desde la siguiente palabra hasta el final de la voz (antes del sonido del cierre)
+    if resto:
+        t_ini = max(0.0, resto[0][1] - 0.05)
+        t_fin = rec[-1][2] + 0.35
+        _ffmpeg(["-i", base, "-ss", f"{t_ini:.3f}", "-to", f"{t_fin:.3f}", "-af", f"afade=t=out:st={t_fin - t_ini - 0.12:.3f}:d=0.12",
+                 "-ar", "24000", "-ac", "1", wav + ".resto.wav"])
+        _ffmpeg(["-i", frag, "-ar", "24000", "-ac", "1", wav + ".frag24.wav"])
+        _ffmpeg(["-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", "0.15", wav + ".gap.wav"])
+        lista = mp3 + ".lista.txt"
+        with open(lista, "w") as f:
+            for p in (wav + ".frag24.wav", wav + ".gap.wav", wav + ".resto.wav"):
+                f.write(f"file '{p}'\n")
+        _ffmpeg(["-f", "concat", "-safe", "0", "-i", lista, "-c:a", "libmp3lame", "-b:a", "160k", mp3])
+    else:
+        os.replace(frag, mp3)
+    dur = duracion(mp3)
+    # --- guion completo (con ortografía de nombres revisada contra la nota) para los subtítulos
+    crudo = " ".join(x for x in (new_s, " ".join(w[0] for w in resto)) if x)
+    guion = crudo
+    try:
+        r = ia._gemini(f"""Este es el texto de un video de noticias (transcripción automática). Corregí SOLO la ortografía de nombres propios,
+apellidos, lugares y cifras usando el contexto de la nota. No cambies, quites ni agregues palabras; no reescribas nada; conservá la puntuación.
+Si la transcripción tiene «{nueva}», dejalo tal cual.
+
+CONTEXTO DE LA NOTA:
+{contexto[:2500]}
+
+TEXTO:
+{crudo}
+
+Respondé SOLO JSON: {{"texto": "..."}}""")
+        t = (r.get("texto") or "").strip()
+        if t and 0.9 <= len(t.split()) / max(1, len(crudo.split())) <= 1.1:
+            guion = t
+    except Exception as e:
+        print("   ! revisión de nombres del guion:", e)
+    palabras = _sincronizar(guion, mp3, dur)
+    for extra in (wav, frag, wav + ".resto.wav", wav + ".frag24.wav", wav + ".gap.wav", mp3 + ".lista.txt"):
+        if os.path.exists(extra):
+            os.remove(extra)
+    return guion, palabras, dur
