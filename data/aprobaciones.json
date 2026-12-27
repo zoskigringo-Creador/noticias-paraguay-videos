@@ -419,6 +419,36 @@
    },
    "media_id": "18140778079678289",
    "fb_id": "1848761477250480"
+  },
+  {
+   "titulo": "Derrame de combustible en Banco San Miguel",
+   "fecha": "2026-12-27 21:27",
+   "estado": "publicado",
+   "origen": {
+    "url": "https://www.ultimahora.com/alerta-ambiental-confirman-derrame-de-combustible-en-el-banco-san-miguel-y-activa-contencion",
+    "titulo": "Derrame de combustible en Banco San Miguel",
+    "run_id": "52155103177",
+    "video": "mediodia_01.mp4",
+    "portada": "mediodia_01_portada.jpg",
+    "ig": "Combustible flotando en plena reserva ecológica tras la crecida del río. Contanos qué pensás abajo.\n\n#Paraguay #Asuncion #BancoSanMiguel #Mades #RioParaguay #Ecologia #MedioAmbiente #Noticias"
+   },
+   "media_id": "18125303881949388",
+   "fb_id": "3314423512080329"
+  },
+  {
+   "titulo": "Gustavo Velázquez fuera de Cerro Porteño",
+   "fecha": "2026-12-27 21:27",
+   "estado": "publicado",
+   "origen": {
+    "url": "https://d10.ultimahora.com/cerro-porteno-aparta-a-su-capitan-gustavo-velazquez",
+    "titulo": "Gustavo Velázquez fuera de Cerro Porteño",
+    "run_id": "52155103177",
+    "video": "mediodia_02.mp4",
+    "portada": "mediodia_02_portada.jpg",
+    "ig": "Gustavo Velázquez no seguirá en el plantel principal de Cerro Porteño.\n¿Te parece bien esta decisión? Contanos qué pensás.\n\n#Paraguay #CerroPorteño #ElCiclón #FútbolParaguayo #GustavoVelázquez #BarrioObrero #Deportes #Fútbol"
+   },
+   "media_id": "18134564230879944",
+   "fb_id": "1673017604306658"
   }
  ]
 }
