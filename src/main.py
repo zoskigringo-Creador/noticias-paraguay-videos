@@ -83,7 +83,7 @@ def guion_de_corrida(ref, vieja, nueva, g_nuevo):
         subprocess.run(["gh", "run", "download", rid, "-n", "videos", "-D", carpeta], check=True, capture_output=True, timeout=300)
         ruta = next(iter(glob.glob(os.path.join(carpeta, "**", nombre + ".json"), recursive=True)), None)
         g = json.load(open(ruta, encoding="utf-8"))
-        pat = re.compile("|".join(re.escape(x) for x in (vieja, "12 millones") if x), re.I)
+        pat = re.compile("|".join(re.escape(x) for x in ("doce mil millones", "12 mil millones", "12.000 millones", vieja, "12 millones") if x), re.I)
         def fix(v):
             if isinstance(v, str):
                 return pat.sub(nueva, v)
