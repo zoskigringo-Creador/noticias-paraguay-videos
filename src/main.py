@@ -72,6 +72,34 @@ def _sin_descartadas(lista):
     return res if len(res) >= 6 else lista
 
 
+def guion_de_corrida(ref, vieja, nueva, g_nuevo):
+    """ref = 'run:ID:manana_01'. Baja el guion (y títulos/textos) de ese video desde el archivo de esa corrida y cambia
+    `vieja` por `nueva` en todos los textos. Si no se puede, sigue con el guion nuevo."""
+    import glob
+    import subprocess
+    try:
+        _, rid, nombre = ref.split(":")
+        carpeta = os.path.join(RAIZ, "tmp", "corrida_" + rid)
+        subprocess.run(["gh", "run", "download", rid, "-n", "videos", "-D", carpeta], check=True, capture_output=True, timeout=300)
+        ruta = next(iter(glob.glob(os.path.join(carpeta, "**", nombre + ".json"), recursive=True)), None)
+        g = json.load(open(ruta, encoding="utf-8"))
+        pat = re.compile("|".join(re.escape(x) for x in (vieja, "12 millones") if x), re.I)
+        def fix(v):
+            if isinstance(v, str):
+                return pat.sub(nueva, v)
+            if isinstance(v, list):
+                return [fix(x) for x in v]
+            if isinstance(v, dict):
+                return {k: fix(x) for k, x in v.items()}
+            return v
+        g = fix(g)
+        print(f"   guion del video original recuperado ({len(g['guion'].split())} palabras): {g['guion']}")
+        return g
+    except Exception as e:
+        print("   ! no pude recuperar el guion original:", type(e).__name__, str(e)[:200])
+        raise
+
+
 def relacionadas_de(n, todas, ia_tambien=True):
     """Mismo hecho en otros diarios: coincidencia de títulos + Gemini sobre las notas de hoy + Google Noticias."""
     urls = list(noticias.relacionadas(n, todas))
@@ -365,6 +393,8 @@ def main():
                       "\n".join(f"@{p['usuario']}: {p['texto']}" for p in pubs if p["texto"])
                 print(f"   publicaciones de Instagram en la nota: {len(pubs)}")
             g = ia.guion(n, ctx, tanda, n["futbol"])
+            if a.voz_base.startswith("run:"):                # mismo guion de un video ya aprobado, con la cifra corregida
+                g = guion_de_corrida(a.voz_base, a.frase_vieja, a.frase_nueva, g)
             fotos, resumen_fotos = imagenes.buscar(n["url"], g, os.path.join(tmp, "img"), 9, ia,
                                                    rel)
             try:
@@ -442,7 +472,7 @@ def main():
             n["motivo"] = (n.get("motivo", "") + f" | fotos: {resumen_fotos}").strip(" |")
             # la voz va DESPUÉS de confirmar que hay material: no se gasta cupo de voz en noticias que se descartan
             try:
-                if a.voz_base:
+                if a.voz_base and not a.voz_base.startswith("run:"):
                     g["guion"], palabras, dur = voz.parchar(os.path.join(RAIZ, "aportes", a.voz_base), a.frase_vieja, a.frase_nueva,
                                                            n["futbol"], os.path.join(tmp, "voz.mp3"), contexto=(ctx or "") + "\n" + n["titulo"])
                 else:

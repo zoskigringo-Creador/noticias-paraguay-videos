@@ -265,6 +265,10 @@ def _verificar(texto, mp3):
     cobertura = sum(n for _, _, n in sm.get_matching_blocks()) / max(1, len(g))
     if cobertura < 0.75:
         return False, f"el audio no coincide con el guion (dice solo el {cobertura:.0%})", rec
+    if len(g) >= 8 and len(r) >= 8:                # que no se corte antes del final (la última pregunta / el cierre)
+        cola = set(r[-10:])
+        if sum(1 for w in g[-3:] if w in cola) < 2:
+            return False, "el audio se corta antes del final del guion (faltan las últimas palabras)", rec
     for tag, i1, i2, j1, j2 in sm.get_opcodes():
         extra = sum(1 for w in r[j1:j2] if w) - (i2 - i1 if tag == "replace" else 0)
         if tag in ("insert", "replace") and extra >= 6:
