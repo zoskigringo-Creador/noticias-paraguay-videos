@@ -1,5 +1,5 @@
 {
- "offset": 959002782,
+ "offset": 959002783,
  "malos": [
   {
    "titulo": "El nuevo look de Gustavo Gómez",
@@ -88,6 +88,13 @@
    "fecha": "2026-12-27 13:26",
    "hecho": true,
    "url": "https://www.ultimahora.com/na-fausta-se-convirtio-en-la-nueva-ganadora-de-senete-y-cumplira-su-sueno-de-una-empresa-propia-a-sus-82-anos"
+  },
+  {
+   "titulo": "Alberdi bajo agua: éxodo masivo",
+   "motivo": "Malo, la lectura de los numeros en el guion estuvo mal. De vuelta re hacer",
+   "fecha": "2026-12-28 00:36",
+   "hecho": false,
+   "url": "https://www.extra.com.py/actualidad/tratan-de-sostener-el-unico-acceso-por-tierra-en-alberdi-para-la-evacuacion-total"
   }
  ]
 }
