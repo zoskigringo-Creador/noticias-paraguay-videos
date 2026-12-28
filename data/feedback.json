@@ -1,5 +1,5 @@
 {
- "offset": 959002783,
+ "offset": 959002784,
  "malos": [
   {
    "titulo": "El nuevo look de Gustavo Gómez",
@@ -93,7 +93,7 @@
    "titulo": "Alberdi bajo agua: éxodo masivo",
    "motivo": "Malo, la lectura de los numeros en el guion estuvo mal. De vuelta re hacer",
    "fecha": "2026-12-28 00:36",
-   "hecho": false,
+   "hecho": true,
    "url": "https://www.extra.com.py/actualidad/tratan-de-sostener-el-unico-acceso-por-tierra-en-alberdi-para-la-evacuacion-total"
   }
  ]
