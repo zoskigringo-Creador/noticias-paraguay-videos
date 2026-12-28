@@ -467,7 +467,7 @@
   },
   {
    "titulo": "Los Romero vuelven a Cerro Porteño",
-   "fecha": "2026-12-28 00:37",
+   "fecha": "2026-12-28 00:41",
    "estado": "pendiente",
    "origen": {
     "url": "https://d10.ultimahora.com/video-con-los-romero-a-la-cabeza-cerro-inicia-los-trabajos",
@@ -476,6 +476,19 @@
     "video": "tarde_03.mp4",
     "portada": "tarde_03_portada.jpg",
     "ig": "Los Romero ya entrenan en la Nueva Olla y el Ciclón se ilusiona para el arranque del año.\n\nContanos qué pensás abajo en los comentarios.\n\n#Paraguay #CerroPorteño #ElCiclón #FútbolParaguayo #Deportes #LaNuevaOlla #Noticias #Fútbol"
+   }
+  },
+  {
+   "titulo": "El regreso del Guerrero Ranoni a los rings",
+   "fecha": "2026-12-28 00:41",
+   "estado": "pendiente",
+   "origen": {
+    "url": "https://www.latribuna.com.py/deportes/2026/12/27/una-causa-humanitaria-propicia-retorno-del-guerraro-ranoni-a-los-rings/",
+    "titulo": "El regreso del Guerrero Ranoni a los rings",
+    "run_id": "52189523910",
+    "video": "tarde_12.mp4",
+    "portada": "tarde_12_portada.jpg",
+    "ig": "El excampeón Isidro Ranoni vuelve al ring por una causa solidaria en Encarnación.\n\n¿Volverías a pelear por una buena causa? Contanos qué pensás abajo.\n\n#Paraguay #BoxeoParaguay #Encarnación #Deportes #Solidaridad #NoticiasParaguay #Boxeo #Noticias"
    }
   }
  ]
