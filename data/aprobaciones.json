@@ -501,6 +501,36 @@
    "estado": "error",
    "origen": null,
    "detalle": "este video es de antes de que existiera la publicación automática; subilo a mano"
+  },
+  {
+   "titulo": "Alan Rodríguez sigue tres años más en Olimpia",
+   "fecha": "2026-12-28 11:54",
+   "estado": "publicado",
+   "origen": {
+    "url": "https://d10.ultimahora.com/olimpia-ejecuta-la-opcion-por-alan-rodriguez",
+    "titulo": "Alan Rodríguez sigue tres años más en Olimpia",
+    "run_id": "52215270691",
+    "video": "noche_02.mp4",
+    "portada": "noche_02_portada.jpg",
+    "ig": "El Decano aseguró a Alan Rodríguez por tres años más tras comprar su pase a Rosario Central.\n\n¿Te imaginabas al ex Ciclón rindiendo así en la franja? Contanos qué pensás.\n\n#Paraguay #Olimpia #Decano #ElFranjeado #FutbolParaguayo #APF #Deportes #Noticias"
+   },
+   "media_id": "17919056754288122",
+   "fb_id": "1715121330160446"
+  },
+  {
+   "titulo": "Buques paraguayos cruzan a Argentina",
+   "fecha": "2026-12-28 11:54",
+   "estado": "publicado",
+   "origen": {
+    "url": "https://www.ultimahora.com/el-nino-argentina-autoriza-el-ingreso-de-buques-de-la-armada-paraguaya-a-su-territorio",
+    "titulo": "Buques paraguayos cruzan a Argentina",
+    "run_id": "52215270691",
+    "video": "noche_01.mp4",
+    "portada": "noche_01_portada.jpg",
+    "ig": "Autorizan buques paraguayos en puertos argentinos por la crecida del río.\n\nContanos qué pensás abajo.\n\n#Paraguay #Alberdi #Inundaciones #ArmadaParaguaya #Formosa #Ñeembucú #NoticiasParaguay #Actualidad"
+   },
+   "media_id": "17982623778149926",
+   "fb_id": "1873165127326989"
   }
  ]
 }
