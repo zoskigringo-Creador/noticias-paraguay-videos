@@ -305,7 +305,8 @@ def sintetizar(texto, futbol, mp3):
         wav = mp3 + ".wav"
         motivo = "Gemini no devolvió audio"
         try:
-            for toma in range(1, 4):
+            clave = [x for x in (os.getenv("FRASE_CLAVE") or "").lower().split() if x]      # palabras que deben oírse tal cual al comienzo
+            for toma in range(1, 6 if clave else 4):
                 try:
                     if not _gemini_tts(texto, voz_g, futbol, wav):
                         motivo = "Gemini no devolvió audio (cupo o saturación)"
@@ -315,6 +316,12 @@ def sintetizar(texto, futbol, mp3):
                     if recorto:
                         EVENTOS.append(f"la voz leyó las indicaciones de estilo en voz alta; recorté esa parte del audio (toma {toma}).")
                     ok, motivo, rec = _verificar(texto, mp3)
+                    if ok and clave and rec:
+                        import alineacion
+                        inicio = [alineacion._norm(w[0]) for w in rec[:12]]
+                        faltan = [c for c in clave if alineacion._norm(c) not in inicio]
+                        if faltan:
+                            ok, motivo = False, f"al comienzo no se oye bien «{' '.join(faltan)}»"
                     if ok:
                         print(f"   voz Gemini ({voz_g}) {dur:.1f}s, revisada" + (f" (toma {toma})" if toma > 1 else ""))
                         al = None
