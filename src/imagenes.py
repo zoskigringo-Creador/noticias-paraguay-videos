@@ -435,10 +435,15 @@ def buscar(url_nota, g, carpeta, cantidad, ia, relacionadas=()):
             mas += commons([sujeto["nombre"]], carpeta, 3, inicio=300)
         except Exception as e:
             print("   ! commons por nombre:", e)
+        previas = list(validas)
         validas += _curar(titulo, guion, mas, ia, sujeto)
         if not any(r in ia.SUJETO_OK for r in validas):
-            print("   ! no hay ninguna foto del protagonista: se descarta esta noticia")
-            validas = []
+            if len(previas) >= 3:        # la nota trae varias fotos del hecho en sí (ej. la basura de la calle): sirven aunque no salga la persona
+                print(f"   no hay foto del protagonista, pero la nota trae {len(previas)} fotos del hecho: se usan esas")
+                validas = previas
+            else:
+                print("   ! no hay ninguna foto del protagonista: se descarta esta noticia")
+                validas = []
         else:
             validas = [r for r in validas if r in ia.SUJETO_OK] + [r for r in validas if r not in ia.SUJETO_OK]
     validas = _ordenar_por_calidad(validas)
