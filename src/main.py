@@ -394,7 +394,7 @@ def main():
                 print(f"   publicaciones de Instagram en la nota: {len(pubs)}")
             g = ia.guion(n, ctx, tanda, n["futbol"])
             if a.voz_base.startswith("run:") and a.frase_nueva:
-                os.environ["FRASE_CLAVE"] = a.frase_nueva.split(".")[0]
+                os.environ["FRASE_CLAVE"] = a.frase_nueva.split(".")[0].split()[-1]      # la última palabra (Whisper escribe los números en cifras)
             if a.voz_base.startswith("run:"):                # mismo guion de un video ya aprobado, con la cifra corregida
                 g = guion_de_corrida(a.voz_base, a.frase_vieja, a.frase_nueva, g)
             fotos, resumen_fotos = imagenes.buscar(n["url"], g, os.path.join(tmp, "img"), 9, ia,
