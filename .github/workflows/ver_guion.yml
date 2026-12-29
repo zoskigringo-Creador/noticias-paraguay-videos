@@ -1,0 +1,19 @@
+name: Ver guion de una corrida (solo lectura)
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "ID de la corrida"
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "${{ github.event.inputs.run_id }}" -n videos -D art -R "$GITHUB_REPOSITORY"
+          for f in $(find art -name "*.json"); do echo "== $f"; python3 -c "import json,sys; g=json.load(open('$f')); print('TITULO:',g.get('titulo')); print('GUION:',g.get('guion'))"; done
