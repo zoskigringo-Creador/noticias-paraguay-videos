@@ -318,6 +318,9 @@ def guion(noticia, contexto, tanda, es_futbol):
         largo = "unos 26-30 segundos (entre 70 y 80 palabras); es una noticia con poco material, andá al grano"
     else:
         largo = "unos 36-40 segundos (entre 100 y 115 palabras); en video corto gana el que no sobra ni una frase"
+    if os.getenv("LARGO_SEG", "").isdigit():             # pedido del editor: noticia importante, video más largo
+        seg = int(os.environ["LARGO_SEG"])
+        largo = f"unos {seg} segundos (entre {int(seg * 2.7)} y {int(seg * 2.9)} palabras); es una noticia importante con mucho material: desarrollá los hechos con orden (qué pasó, cómo, quiénes, qué se sabe y qué falta saber), sin relleno y sin repetir, y con tono sobrio y respetuoso"
     prompt = f"""Sos guionista estrella de videos verticales de noticias para el público de Paraguay (TikTok, Reels, Shorts). {saludo}.
 Escribí el guion de UN video de {largo} sobre esta noticia. Se lo va a leer una voz en off, así que tiene que sonar a una persona CONTANDO ALGO A UN AMIGO, no a un locutor leyendo un diario.
 

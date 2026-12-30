@@ -285,6 +285,20 @@ def main():
         pals = _plano(a.solo).split()
         buscadas = [n for n in recolectadas if all(p in _plano(n["titulo"]) for p in pals)]   # sin tildes y aunque ya no sea "del día"
         todas += [b for b in buscadas if b not in todas]       # el resto de las noticias de hoy sigue sirviendo para buscar el mismo hecho en otros diarios
+    EXTRAS = []
+    if a.solo and a.solo.startswith("http"):
+        partes = [x for x in re.split(r"[\s,]+", a.solo.strip()) if x.startswith("http")]
+        if len(partes) > 1:
+            a.solo, EXTRAS = partes[0], partes[1:]
+            print(f"   varias notas del mismo hecho: la principal + {len(EXTRAS)} más")
+    # opciones dentro de la corrección: [LARGO=60] duración objetivo en segundos, [VOZ=MUJER] voz Aoede aunque sea fútbol
+    m_largo = re.search(r"\[LARGO=(\d+)\]", a.correccion or "")
+    if m_largo:
+        os.environ["LARGO_SEG"] = m_largo.group(1)
+        voz.SEGUNDOS_MAX = config.SEGUNDOS_MAX = float(int(m_largo.group(1)) + 12)       # el tope de 59 s no vale para este video
+    if re.search(r"\[VOZ=MUJER\]", a.correccion or ""):
+        os.environ["VOZ_MUJER"] = "1"
+    a.correccion = re.sub(r"\[(LARGO=\d+|VOZ=MUJER)\]\s*", "", a.correccion or "")
     if a.solo and not buscadas:
         # ya no está en las portadas: se busca en Google Noticias (o se usa el enlace si pegaste uno)
         urls = [a.solo] if a.solo.startswith("http") else noticias.google_noticias(a.solo, "", maximo=3)
@@ -363,10 +377,10 @@ def main():
         os.makedirs(tmp)
         try:
             ctx = noticias.leer_articulo(n["url"])
-            rel = relacionadas_de(n, todas)
+            rel = EXTRAS + [u for u in relacionadas_de(n, todas) if u not in EXTRAS]
             otras = []
-            for u in rel[:4]:                               # cruce de fuentes: otros diarios sobre el mismo hecho
-                if len(otras) >= 2:
+            for u in rel[:6 if EXTRAS else 4]:              # cruce de fuentes: otros diarios sobre el mismo hecho
+                if len(otras) >= (len(EXTRAS) + 1 if EXTRAS else 2):
                     break
                 try:
                     t = noticias.leer_articulo(u)
@@ -476,9 +490,9 @@ def main():
             try:
                 if a.voz_base and not a.voz_base.startswith("run:"):
                     g["guion"], palabras, dur = voz.parchar(os.path.join(RAIZ, "aportes", a.voz_base), a.frase_vieja, a.frase_nueva,
-                                                           n["futbol"], os.path.join(tmp, "voz.mp3"), contexto=(ctx or "") + "\n" + n["titulo"])
+                                                           n["futbol"] and not os.getenv("VOZ_MUJER"), os.path.join(tmp, "voz.mp3"), contexto=(ctx or "") + "\n" + n["titulo"])
                 else:
-                    palabras, dur = voz.sintetizar(g["guion"], n["futbol"], os.path.join(tmp, "voz.mp3"))
+                    palabras, dur = voz.sintetizar(g["guion"], n["futbol"] and not os.getenv("VOZ_MUJER"), os.path.join(tmp, "voz.mp3"))
             finally:
                 _avisar_voz(n["titulo"], a)
             if dur < 14:                                   # un audio de pocos segundos es un audio cortado: no se publica

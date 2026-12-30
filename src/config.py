@@ -13,7 +13,7 @@ VOZ_GEMINI_FUTBOL = "Fenrir"
 VOZ_NORMAL = "es-PY-TaniaNeural"
 VOZ_FUTBOL = "es-PY-MarioNeural"
 
-SEGUNDOS_MAX = 59.0          # cada video dura como máximo esto
+SEGUNDOS_MAX = float(__import__("os").getenv("SEGUNDOS_MAX", "59"))          # cada video dura como máximo esto
 CANTIDAD_POR_TANDA = int(os.getenv("CANTIDAD", "5"))
 MIN_FUTBOL_PROPORCION = 0.2  # al menos 1 de cada tanda es fútbol (tope de 2 en el selector)
 
