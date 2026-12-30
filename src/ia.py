@@ -371,6 +371,14 @@ También devolvé:
 - "portada": un titular de portada que enganche, MUY corto (máximo 7 palabras, sin punto final), con número, conflicto, urgencia o pregunta cuando sea posible. Mismo rigor que el resto: nada falso ni exagerado.
 Respondé SOLO JSON con las claves: titulo, guion, entidades, imagenes, hashtags, descripcion, texto_tiktok, texto_instagram, datos, lugar, portada."""
     d = _gemini(prompt)
+    if os.getenv("LARGO_SEG", "").isdigit():             # video largo pedido: si el guion quedó corto, se reescribe más completo (hasta 3 veces)
+        minimo = int(int(os.environ["LARGO_SEG"]) * 2.6)
+        for _ in range(3):
+            n_pal = len(str(d.get("guion", "")).split())
+            if n_pal >= minimo:
+                break
+            print(f"   guion corto ({n_pal} palabras, mínimo {minimo}): lo pido más completo")
+            d = _gemini(prompt + f"\n\nIMPORTANTE: tu guion anterior tuvo solo {n_pal} palabras y es DEMASIADO CORTO. El guion debe tener ENTRE {minimo} Y {minimo + 25} PALABRAS (cuentalas). Desarrollá más los hechos confirmados de TODAS las fuentes: qué pasó, cuándo y dónde, quiénes iban en cada lancha, cuántos muertos, quién desapareció, qué hicieron los equipos de rescate, la reacción del club y de las familias, y qué falta saber. Sin inventar nada y sin repetir ideas. Mantené el cierre con 'seguinos' al final.")
     d["guion"] = _sin_medios(re.sub(r"\s+", " ", d["guion"]).strip())
     d["guion"] = re.sub(r"(?i)\b(un[ií]te|sum[aá]te|suscrib[ií]te)( ahora)? (a|al|en el) (nuestro )?canal\b", "seguinos", d["guion"])
     d["guion"] = re.sub(r"(?i)\b(y )?lo (mejor|bueno)( de todo)? es que\b", "y ojo, que", d["guion"])
