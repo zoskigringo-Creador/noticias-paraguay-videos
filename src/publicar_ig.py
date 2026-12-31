@@ -339,5 +339,33 @@ def main():
             borrar_portada()
 
 
+def solo_tiktok(titulo_parte):
+    """Manual: manda a TikTok un video ya aprobado y publicado en IG/FB (busca por parte del título)."""
+    apro = bandeja._json(bandeja.APROBACIONES, {"items": []})
+    for item in reversed(apro["items"]):
+        if titulo_parte.lower() in item.get("titulo", "").lower() and not item.get("tt_ok"):
+            d = tempfile.mkdtemp()
+            try:
+                origen = item.get("origen") or {}
+                video, _ = bajar_archivos(origen, d)
+                resp = publicar_tiktok(video, origen.get("ig", "") or item.get("titulo", ""))
+                item["tt_ok"] = True
+                bandeja._guardar(bandeja.APROBACIONES, apro)
+                decir(f"Enviado a TikTok: «{item.get('titulo','')[:90]}». TikTok lo deja en PRIVADO: abrí la app y cambialo a público.")
+                print("   TikTok/Windsor:", resp)
+            except Exception as e:
+                decir(f"En TikTok no pude publicar «{item.get('titulo','')[:90]}»: {e}")
+                raise
+            finally:
+                shutil.rmtree(d, ignore_errors=True)
+                borrar_portada()
+            return
+    print("no encontré ese video sin enviar a TikTok")
+
+
 if __name__ == "__main__":
-    main()
+    import sys
+    if len(sys.argv) > 2 and sys.argv[1] == "--solo-tiktok":
+        solo_tiktok(sys.argv[2])
+    else:
+        main()

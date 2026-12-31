@@ -1,0 +1,37 @@
+name: Enviar a TikTok (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      titulo:
+        description: "Parte del título del video ya aprobado"
+        required: true
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: vigilante-datos
+  cancel-in-progress: false
+jobs:
+  tiktok:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Enviar a TikTok
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          WINDSOR_API_KEY: ${{ secrets.WINDSOR_API_KEY }}
+          TITULO: ${{ inputs.titulo }}
+        run: python3 src/publicar_ig.py --solo-tiktok "$TITULO"
+      - name: Guardar estado
+        if: always()
+        run: |
+          git config user.name bot-noticias; git config user.email bot@users.noreply.github.com
+          git add data/aprobaciones.json || true
+          git commit -qm "estado tiktok" || exit 0
+          git pull --rebase -X theirs -q; git push -q
