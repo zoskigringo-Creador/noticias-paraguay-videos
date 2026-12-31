@@ -291,6 +291,11 @@ def main():
         if len(partes) > 1:
             a.solo, EXTRAS = partes[0], partes[1:]
             print(f"   varias notas del mismo hecho: la principal + {len(EXTRAS)} más")
+    for _tag, _env in ((r"\[MUSICA=(\w+)\]", "MUSICA"), (r"\[MINFOTOS=(\d+)\]", "MINFOTOS")):
+        _m = re.search(_tag, a.correccion or "")
+        if _m:
+            os.environ[_env] = _m.group(1)
+            a.correccion = re.sub(_tag + r"\s*", "", a.correccion)
     # opciones dentro de la corrección: [LARGO=60] duración objetivo en segundos, [VOZ=MUJER] voz Aoede aunque sea fútbol
     m_largo = re.search(r"\[LARGO=(\d+)\]", a.correccion or "")
     if m_largo:
@@ -477,7 +482,7 @@ def main():
                 except Exception as e:
                     print("   ! clips de stock:", e)
             quedan = len(cola) - i
-            if not sin_reales and len(reales) < 3 and quedan > 0:
+            if not sin_reales and len(reales) < int(os.getenv("MINFOTOS", "3")) and quedan > 0:
                 print(f"   ! solo {len(reales)} imágenes/clips: video pobre, paso a la siguiente noticia")
                 anotar_descartada(n["url"], f"{len(reales)} imágenes")
                 continue
@@ -513,6 +518,13 @@ def main():
             outro = os.path.join(RAIZ, "assets", "outro.mp4")
             render.render(os.path.join(tmp, "voz.mp3"), palabras, fotos, g["titulo"], out,
                           os.path.join(tmp, "w"), tarjetas=tar, outro=outro)
+            if os.getenv("MUSICA"):
+                try:
+                    import musica
+                    musica.mezclar(out, os.environ["MUSICA"], tmp)
+                    print(f"   música de fondo: {os.environ['MUSICA']}")
+                except Exception as e:
+                    print("   ! música de fondo:", e)
             foto_portada = next((f for f in fotos if f.endswith(".jpg") and not os.path.basename(f).startswith("tarjeta")), None)
             ruta_portada = None
             if foto_portada:
