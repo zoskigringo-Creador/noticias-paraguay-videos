@@ -134,7 +134,7 @@ def diapositivas(carpeta):
         json.dump({"zmax": 1.07, "obj": []}, open(os.path.splitext(r)[0] + ".cam.json", "w"))
         rutas.append(r)
     im = fondo((10, 20, 70), (3, 6, 28), 11); estrellas(im, W // 2, 700, 26, 1)
-    texto(im, ["¡GRACIAS", "POR 2026!"], 960, 135, [BLANCO, ORO]); guardar(im, 1)
+    texto(im, ["¡GRACIAS", "A TODOS!"], 960, 135, [BLANCO, ORO]); guardar(im, 1)
     im = fondo((120, 18, 36), (34, 6, 16), 12)
     d = ImageDraw.Draw(im, "RGBA"); corazon(d, W // 2, 620, 15, ROJO + (255,))
     texto(im, ["A LOS FIELES", "Y A LOS NUEVOS"], 790, 100, [ORO, BLANCO]); guardar(im, 2)
@@ -209,10 +209,10 @@ def main():
                         "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", out], check=True)
         print(f"   video listo: {out} ({render.duracion(out):.1f}s)")
         portada = os.path.join(RAIZ, "salida", "fin_de_ano_portada.jpg")
-        shutil.copy(fotos[0], portada)
-        desc = "¡Gracias por este 2026! En 2027 vamos con todo. Cuídense y no hagan disparos al aire. ¡Feliz año nuevo, Paraguay!"
+        shutil.copy(fotos[-1], portada)      # portada: "¡FELIZ 2027!"
+        desc = "¡Gracias a todos! En 2027 vamos con todo. Cuídense y no hagan disparos al aire. ¡Feliz año nuevo, Paraguay!"
         tags = ["#Paraguay", "#FelizAñoNuevo", "#2027", "#ÑandúNoticias", "#Gracias", "#NoticiasParaguay"]
-        telegram.enviar_video(out, "¡Gracias por este 2026!", desc, tags, "", "", portada,
+        telegram.enviar_video(out, "¡Feliz 2027!", desc, tags, "", "", portada,
                               desc + "\n" + " ".join(tags[:5]), desc + "\n\n" + " ".join(tags))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
