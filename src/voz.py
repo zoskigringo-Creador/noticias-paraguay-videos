@@ -101,6 +101,7 @@ def _modelos_tts(key):
 
 def _gemini_tts(texto, voz, futbol, wav):
     key = os.environ["GEMINI_API_KEY"].strip()
+    texto = re.sub(r"(?<=\w)[’´`‘ʼʻ′](?=\w)", "'", texto)       # saltillo guaraní (chaco'i, ñandu'i): siempre con el apóstrofo recto, que es el que Gemini lee bien
     prompt = (ESTILO_FUTBOL if futbol else (ESTILO_VARON if voz in VOCES_VARON else ESTILO)) + texto
     body = {"contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"responseModalities": ["AUDIO"],
