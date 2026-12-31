@@ -1119,8 +1119,31 @@
   {
    "titulo": "Treinta mil pasajeros pasan por la terminal",
    "fecha": "2026-12-31 12:43",
-   "estado": "pendiente",
-   "origen": null
+   "estado": "error",
+   "origen": null,
+   "detalle": "este video es de antes de que existiera la publicación automática; subilo a mano"
+  },
+  {
+   "titulo": "La Albirroja Sub 20 se prepara para el Sudamericano",
+   "fecha": "2026-12-31 12:46",
+   "estado": "error",
+   "origen": null,
+   "detalle": "este video es de antes de que existiera la publicación automática; subilo a mano"
+  },
+  {
+   "titulo": "Temporal causa estragos y deja sin luz varias zonas",
+   "fecha": "2026-12-31 12:46",
+   "estado": "publicado",
+   "origen": {
+    "url": "https://www.ultimahora.com/breve-e-intenso-temporal-causa-estragos-en-varias-ciudades-del-pais",
+    "titulo": "Temporal causa estragos y deja sin luz varias zonas",
+    "run_id": "52896779938",
+    "video": "noche_03.mp4",
+    "portada": "noche_03_portada.jpg",
+    "ig": "El temporal dejó árboles caídos y semáforos sin luz en varios puntos del país.\n\nContanos qué pensás de la situación en los comentarios.\n\n#Paraguay #Noticias #Temporal #Asuncion #Central #Clima #Actualidad #UltimaHora"
+   },
+   "media_id": "17896838289457831",
+   "fb_id": "1738688684589621"
   }
  ]
 }
