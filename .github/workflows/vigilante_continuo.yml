@@ -33,7 +33,6 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           FB_ACCESS_TOKEN: ${{ secrets.FB_ACCESS_TOKEN }}
-          WINDSOR_API_KEY: ${{ secrets.WINDSOR_API_KEY }}
         run: |
           git config user.name "bot-noticias"; git config user.email "bot@users.noreply.github.com"
           pip install -q requests >/dev/null 2>&1 || true

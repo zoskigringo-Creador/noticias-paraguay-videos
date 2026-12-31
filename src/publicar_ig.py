@@ -338,17 +338,6 @@ def main():
                     item["fb_error"] = str(e)[:250]
                     bandeja._guardar(bandeja.APROBACIONES, apro)
                     decir(f"Instagram salió bien, pero en Facebook no pude publicar «{titulo}»: {e}. No repitas el ok (se duplicaría Instagram); avisale a Claude.")
-            if os.environ.get("WINDSOR_API_KEY", "").strip() and not item.get("tt_ok"):
-                try:
-                    resp = publicar_tiktok(video, (origen.get("tiktok") or origen.get("ig", "") or titulo), portada)
-                    item["tt_ok"] = True
-                    bandeja._guardar(bandeja.APROBACIONES, apro)
-                    decir(f"Enviado a TikTok: «{titulo}». Por ahora TikTok lo deja en PRIVADO: abrí la app de TikTok y cambialo a público.")
-                    print("   TikTok/Windsor:", resp)
-                except Exception as e:
-                    item["tt_error"] = str(e)[:250]
-                    bandeja._guardar(bandeja.APROBACIONES, apro)
-                    decir(f"En TikTok no pude publicar «{titulo}»: {e}. No repitas el ok; avisale a Claude.")
         except ErrorIG as e:
             item["estado"] = "error"
             item["detalle"] = str(e)[:300]
