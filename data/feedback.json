@@ -1,5 +1,5 @@
 {
- "offset": 959002831,
+ "offset": 959002832,
  "malos": [
   {
    "titulo": "El nuevo look de Gustavo Gómez",
@@ -116,6 +116,12 @@
    "fecha": "2026-12-30 15:33",
    "hecho": true,
    "url": "https://www.popular.com.py/2026/12/30/galeria-pelotero-albirrojo-salio-a-repartir-ayuda-a-los-damnificados/"
+  },
+  {
+   "titulo": "Archivo original Full HD 1080x1920 (el que tenés que subir a TikTok/Reels)",
+   "motivo": "Malo, no se le ve a los personajes principales juntos. Re hace",
+   "fecha": "2026-12-31 12:42",
+   "hecho": false
   }
  ]
 }
