@@ -159,7 +159,8 @@ def _recortar_y_ajustar(wav, mp3):
                "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.1,areverse")
     limpio = wav + ".trim.wav"
     _ffmpeg(["-i", wav, "-af", recorte, limpio])          # dos pasos: encadenar todo junto cuelga loudnorm
-    _ffmpeg(["-i", limpio, "-af", "adelay=250:all=1,loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "libmp3lame", "-b:a", "160k", mp3])   # 0,25 s de aire antes de la primera palabra
+    # filtro de graves y entrada suave (20 ms) para eliminar el «clic» o golpe que a veces trae el audio de Gemini al empezar
+    _ffmpeg(["-i", limpio, "-af", "highpass=f=70,afade=t=in:st=0:d=0.02,adelay=250:all=1,loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "libmp3lame", "-b:a", "160k", mp3])   # 0,25 s de aire antes de la primera palabra
     os.remove(limpio)
     dur = duracion(mp3)
     if dur > SEGUNDOS_MAX - 0.5:
@@ -230,20 +231,24 @@ def _quitar_preambulo(texto, mp3):
                 fin = rec[j][2]
                 break
         dur = duracion(mp3)
-        corta_ini = t0 > 1.0
+        corta_ini = t0 > 0.5                       # con el aire de 0,25 s lo normal es empezar a hablar antes: si hay más, hay ruido o aire sobrante
         corta_fin = fin is not None and dur - fin > 2.0
         if not (corta_ini or corta_fin):
             return False, dur
+        era_preambulo = t0 > 1.0
         args = ["-i", mp3]
         if corta_ini:
-            args += ["-ss", f"{max(0.0, t0 - 0.2):.2f}"]
+            args += ["-ss", f"{max(0.0, t0 - 0.15):.2f}"]
         if corta_fin:
             args += ["-to", f"{fin + 0.5:.2f}"]
         tmp = mp3 + ".tmp.mp3"
-        _ffmpeg(args + ["-af", "adelay=250:all=1", "-c:a", "libmp3lame", "-b:a", "160k", tmp])
+        _ffmpeg(args + ["-af", "highpass=f=70,afade=t=in:st=0:d=0.02,adelay=250:all=1", "-c:a", "libmp3lame", "-b:a", "160k", tmp])
         os.replace(tmp, mp3)
-        print(f"   ! la voz leyó indicaciones de estilo: recorté {t0:.1f}s al inicio" + (f" y {dur - fin:.1f}s al final" if corta_fin else ""))
-        return True, duracion(mp3)
+        if era_preambulo or corta_fin:
+            print(f"   ! la voz leyó indicaciones de estilo: recorté {t0:.1f}s al inicio" + (f" y {dur - fin:.1f}s al final" if corta_fin else ""))
+        else:
+            print(f"   limpié {t0 - 0.4:.1f}s de ruido/aire antes de la primera palabra")
+        return (era_preambulo or corta_fin), duracion(mp3)
     except Exception as e:
         print("   ! no pude revisar el preámbulo:", type(e).__name__, str(e)[:120])
         return False, duracion(mp3)
