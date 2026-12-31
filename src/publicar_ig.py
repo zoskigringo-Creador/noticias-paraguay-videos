@@ -263,15 +263,23 @@ def _con_portada(video, portada):
     if not portada or not os.path.exists(portada):
         return video
     sal = video + ".tt.mp4"
-    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", "30", "-t", "0.2", "-i", portada, "-i", video,
-                        "-filter_complex", "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,format=yuv420p[c];"
-                        "[1:v]scale=1080:1920,setsar=1,fps=30,format=yuv420p[v];[c][v]concat=n=2:v=1:a=0[o];[1:a]adelay=200|200[a]",
-                        "-map", "[o]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k", sal],
-                       capture_output=True, text=True)
+    try:
+        r = _ffmpeg_portada(video, portada, sal)
+    except FileNotFoundError:
+        print("   ! ffmpeg no está instalado: TikTok sin portada")
+        return video
     if r.returncode != 0:
         print("   ! no pude poner la portada al video de TikTok:", r.stderr[-200:])
         return video
     return sal
+
+
+def _ffmpeg_portada(video, portada, sal):
+    return subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", "30", "-t", "0.2", "-i", portada, "-i", video,
+                        "-filter_complex", "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,format=yuv420p[c];"
+                        "[1:v]scale=1080:1920,setsar=1,fps=30,format=yuv420p[v];[c][v]concat=n=2:v=1:a=0[o];[1:a]adelay=200|200[a]",
+                        "-map", "[o]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k", sal],
+                       capture_output=True, text=True)
 
 
 def publicar_tiktok(video, texto, portada=None):
