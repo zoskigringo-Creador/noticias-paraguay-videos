@@ -5,6 +5,9 @@ on:
       titulo:
         description: "Parte del título del video ya aprobado"
         required: true
+      modo:
+        description: "publicar o vista_previa"
+        default: "publicar"
 permissions:
   contents: write
   actions: read
@@ -27,7 +30,9 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           WINDSOR_API_KEY: ${{ secrets.WINDSOR_API_KEY }}
           TITULO: ${{ inputs.titulo }}
-        run: python3 src/publicar_ig.py --solo-tiktok "$TITULO"
+          MODO: ${{ inputs.modo }}
+        run: |
+          if [ "$MODO" = "vista_previa" ]; then python3 src/publicar_ig.py --preview-tiktok "$TITULO"; else python3 src/publicar_ig.py --solo-tiktok "$TITULO"; fi
       - name: Guardar estado
         if: always()
         run: |

@@ -380,9 +380,31 @@ def solo_tiktok(titulo_parte):
     print("no encontré ese video sin enviar a TikTok")
 
 
+def vista_previa_tiktok(titulo_parte):
+    """Arma la versión de TikTok (con la portada como primer destello) SIN publicar, y la deja en la rama 'preview-tt' para verla."""
+    apro = bandeja._json(bandeja.APROBACIONES, {"items": []})
+    for item in reversed(apro["items"]):
+        if titulo_parte.lower() in item.get("titulo", "").lower():
+            d = tempfile.mkdtemp()
+            origen = item.get("origen") or {}
+            video, portada = bajar_archivos(origen, d)
+            tt = _con_portada(video, portada)
+            ch = tempfile.mkdtemp()
+            shutil.copy(tt, os.path.join(ch, "tiktok_preview.mp4"))
+            tok = os.environ.get("GH_TOKEN", "")
+            for c in (["init", "-q", "-b", "preview-tt"], ["config", "user.name", "bot"], ["config", "user.email", "b@users.noreply.github.com"],
+                      ["add", "."], ["commit", "-q", "-m", "preview"], ["push", "-q", "-f", f"https://x-access-token:{tok}@github.com/{REPO}.git", "preview-tt"]):
+                subprocess.run(["git", "-C", ch] + c, check=True)
+            print("preview lista en rama preview-tt")
+            return
+    print("no encontré ese video")
+
+
 if __name__ == "__main__":
     import sys
-    if len(sys.argv) > 2 and sys.argv[1] == "--solo-tiktok":
+    if len(sys.argv) > 2 and sys.argv[1] == "--preview-tiktok":
+        vista_previa_tiktok(sys.argv[2])
+    elif len(sys.argv) > 2 and sys.argv[1] == "--solo-tiktok":
         solo_tiktok(sys.argv[2])
     else:
         main()
