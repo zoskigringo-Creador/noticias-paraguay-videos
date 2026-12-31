@@ -1,5 +1,5 @@
 {
- "offset": 959002832,
+ "offset": 959002833,
  "malos": [
   {
    "titulo": "El nuevo look de Gustavo Gómez",
@@ -121,7 +121,7 @@
    "titulo": "Archivo original Full HD 1080x1920 (el que tenés que subir a TikTok/Reels)",
    "motivo": "Malo, no se le ve a los personajes principales juntos. Re hace",
    "fecha": "2026-12-31 12:42",
-   "hecho": false
+   "hecho": true
   }
  ]
 }
