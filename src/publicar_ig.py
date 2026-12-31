@@ -258,10 +258,27 @@ def publicar_reel_facebook(video, texto):
     return vid, nombre, link
 
 
-def publicar_tiktok(video, texto):
+def _con_portada(video, portada):
+    """TikTok usa el PRIMER fotograma como portada (Windsor no deja elegir otra). Se antepone la portada como un destello de ~0,2 s."""
+    if not portada or not os.path.exists(portada):
+        return video
+    sal = video + ".tt.mp4"
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", "30", "-t", "0.2", "-i", portada, "-i", video,
+                        "-filter_complex", "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,format=yuv420p[c];"
+                        "[1:v]scale=1080:1920,setsar=1,fps=30,format=yuv420p[v];[c][v]concat=n=2:v=1:a=0[o];[1:a]adelay=200|200[a]",
+                        "-map", "[o]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k", sal],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        print("   ! no pude poner la portada al video de TikTok:", r.stderr[-200:])
+        return video
+    return sal
+
+
+def publicar_tiktok(video, texto, portada=None):
     """TikTok vía Windsor (create_video_post). Mientras TikTok no apruebe la app de Windsor, el video queda PRIVADO: hay que ponerlo público desde la app."""
     clave = os.environ.get("WINDSOR_API_KEY", "").strip()
     cuenta = os.environ.get("WINDSOR_TIKTOK_ACCOUNT", "_00002aHk-U81C7n4RDABSQY7JLdZfHwIEvh").strip()
+    video = _con_portada(video, portada)
     url = alojar_archivos([video])[0]            # Windsor necesita un enlace público directo al mp4
     cuerpo = json.dumps({"account": cuenta, "action": "create_video_post",
                          "params": {"video_url": url, "caption": texto[:2200], "is_ai_generated": True}}).encode()
@@ -315,7 +332,7 @@ def main():
                     decir(f"Instagram salió bien, pero en Facebook no pude publicar «{titulo}»: {e}. No repitas el ok (se duplicaría Instagram); avisale a Claude.")
             if os.environ.get("WINDSOR_API_KEY", "").strip() and not item.get("tt_ok"):
                 try:
-                    resp = publicar_tiktok(video, (origen.get("tiktok") or origen.get("ig", "") or titulo))
+                    resp = publicar_tiktok(video, (origen.get("tiktok") or origen.get("ig", "") or titulo), portada)
                     item["tt_ok"] = True
                     bandeja._guardar(bandeja.APROBACIONES, apro)
                     decir(f"Enviado a TikTok: «{titulo}». Por ahora TikTok lo deja en PRIVADO: abrí la app de TikTok y cambialo a público.")
@@ -347,8 +364,8 @@ def solo_tiktok(titulo_parte):
             d = tempfile.mkdtemp()
             try:
                 origen = item.get("origen") or {}
-                video, _ = bajar_archivos(origen, d)
-                resp = publicar_tiktok(video, origen.get("ig", "") or item.get("titulo", ""))
+                video, portada = bajar_archivos(origen, d)
+                resp = publicar_tiktok(video, origen.get("ig", "") or item.get("titulo", ""), portada)
                 item["tt_ok"] = True
                 bandeja._guardar(bandeja.APROBACIONES, apro)
                 decir(f"Enviado a TikTok: «{item.get('titulo','')[:90]}». TikTok lo deja en PRIVADO: abrí la app y cambialo a público.")
