@@ -492,6 +492,17 @@ def main():
                 continue
             n["motivo"] = (n.get("motivo", "") + f" | fotos: {resumen_fotos}").strip(" |")
             # la voz va DESPUÉS de confirmar que hay material: no se gasta cupo de voz en noticias que se descartan
+            if a.voz_base:                                  # rehacer un video: se mantiene la voz que tenía
+                _voz = g.get("voz_usada") or ""
+            elif config.VOZ_PRUEBA_LIVIANOS and not n["futbol"] and not os.getenv("VOZ_MUJER") and g.get("tema_liviano") is True:
+                _voz = config.VOZ_PRUEBA_LIVIANOS
+            else:
+                _voz = ""
+            if _voz:
+                os.environ["VOZ_FORZADA"] = _voz
+            else:
+                os.environ.pop("VOZ_FORZADA", None)
+            g["voz_usada"] = _voz
             try:
                 if a.voz_base and not a.voz_base.startswith("run:"):
                     g["guion"], palabras, dur = voz.parchar(os.path.join(RAIZ, "aportes", a.voz_base), a.frase_vieja, a.frase_nueva,

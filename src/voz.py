@@ -13,6 +13,7 @@ import requests
 from config import SEGUNDOS_MAX, VOZ_GEMINI_NORMAL, VOZ_GEMINI_FUTBOL, VOZ_NORMAL, VOZ_FUTBOL
 from render import duracion
 
+VOCES_VARON = {"Enzo", "Rami"}
 _TTS_MODELOS = []
 _TTS_MALOS = set()
 EVENTOS = []         # avisos para el editor (main.py los manda a Telegram): correcciones de audio que hizo el sistema
@@ -29,6 +30,10 @@ ESTILO = ("Leé este texto como un locutor joven de redes sociales de Paraguay: 
           "y un poco más de emoción en el gancho inicial y en la pregunta final. "
           "Pronunciá con acento paraguayo neutro: la «ll» y la «y» suenan como una «y» suave, NUNCA como «sh» o «zh» (nada de entonación argentina ni rioplatense); mantené el mismo tono natural y cálido. "
           "No leas estas indicaciones en voz alta: empezá directamente con la primera palabra de la transcripción.\n\nTRANSCRIPCIÓN:\n")
+ESTILO_VARON = ("Leé este texto como un locutor de noticiero paraguayo de Asunción: hombre, acento paraguayo bien marcado, no argentino; "
+                "la «ll» y la «y» suenan como una «y» suave, NUNCA como «sh» o «zh». Voz clara, con energía y ritmo ágil, pausas cortas en las comas y puntos, "
+                "entonación que cambia (nada monótono ni robótico), con un poco más de emoción en el gancho inicial y en la pregunta final. "
+                "No leas estas indicaciones en voz alta: empezá directamente con la primera palabra de la transcripción.\n\nTRANSCRIPCIÓN:\n")
 ESTILO_FUTBOL = ("Leé este texto como un relator de fútbol paraguayo joven, entusiasta, con pasión y ritmo, "
                  "pero natural y sin gritar de más; la entonación sube en las jugadas y los resultados. "
                  "Pronunciá con acento paraguayo neutro: la «ll» y la «y» suenan como una «y» suave, NUNCA como «sh» o «zh» (nada de entonación argentina ni rioplatense); mantené el mismo tono natural y cálido. "
@@ -96,7 +101,7 @@ def _modelos_tts(key):
 
 def _gemini_tts(texto, voz, futbol, wav):
     key = os.environ["GEMINI_API_KEY"].strip()
-    prompt = (ESTILO_FUTBOL if futbol else ESTILO) + texto
+    prompt = (ESTILO_FUTBOL if futbol else (ESTILO_VARON if voz in VOCES_VARON else ESTILO)) + texto
     body = {"contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"responseModalities": ["AUDIO"],
                                  "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voz}}}}}
@@ -301,7 +306,7 @@ def sintetizar(texto, futbol, mp3):
     Cada toma se revisa antes de aceptarla; si no queda bien se repite (hasta 3 tomas). No se usa la voz de respaldo:
     si Gemini no logra una toma limpia, se lanza VozNoDisponible y esa noticia se descarta."""
     if os.getenv("GEMINI_API_KEY") and os.getenv("VOZ_MOTOR", "gemini") != "edge":
-        voz_g = os.getenv("VOZ_GEMINI_FUTBOL" if futbol else "VOZ_GEMINI", VOZ_GEMINI_FUTBOL if futbol else VOZ_GEMINI_NORMAL)
+        voz_g = os.getenv("VOZ_FORZADA") or os.getenv("VOZ_GEMINI_FUTBOL" if futbol else "VOZ_GEMINI", VOZ_GEMINI_FUTBOL if futbol else VOZ_GEMINI_NORMAL)
         wav = mp3 + ".wav"
         motivo = "Gemini no devolvió audio"
         try:
@@ -386,7 +391,7 @@ def parchar(base, vieja, nueva, futbol, mp3, contexto=""):
     resto = rec[b + 1:]
     print(f"   oración original: {old_s}\n   oración nueva:    {new_s}")
     # --- voz nueva SOLO para esa oración (hasta 3 tomas revisadas)
-    voz_g = os.getenv("VOZ_GEMINI_FUTBOL" if futbol else "VOZ_GEMINI", VOZ_GEMINI_FUTBOL if futbol else VOZ_GEMINI_NORMAL)
+    voz_g = os.getenv("VOZ_FORZADA") or os.getenv("VOZ_GEMINI_FUTBOL" if futbol else "VOZ_GEMINI", VOZ_GEMINI_FUTBOL if futbol else VOZ_GEMINI_NORMAL)
     wav, frag = mp3 + ".frag.wav", mp3 + ".frag.mp3"
     for toma in range(1, 4):
         if not _gemini_tts(new_s, voz_g, futbol, wav):

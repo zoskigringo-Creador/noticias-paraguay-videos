@@ -66,3 +66,6 @@ PALABRAS_FUTBOL = [
 
 # Fuentes de imágenes
 PEXELS_URL = "https://api.pexels.com/v1/search"
+
+# PRUEBA hasta el domingo 3/1/2027: las noticias "livianas" (no fútbol) se leen con esta voz masculina. Para sacarla: dejar en "".
+VOZ_PRUEBA_LIVIANOS = "Enzo"
