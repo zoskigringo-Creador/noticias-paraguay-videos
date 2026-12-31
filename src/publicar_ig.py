@@ -258,6 +258,22 @@ def publicar_reel_facebook(video, texto):
     return vid, nombre, link
 
 
+def publicar_tiktok(video, texto):
+    """TikTok vía Windsor (create_video_post). Mientras TikTok no apruebe la app de Windsor, el video queda PRIVADO: hay que ponerlo público desde la app."""
+    clave = os.environ.get("WINDSOR_API_KEY", "").strip()
+    cuenta = os.environ.get("WINDSOR_TIKTOK_ACCOUNT", "_00002aHk-U81C7n4RDABSQY7JLdZfHwIEvh").strip()
+    url = alojar_archivos([video])[0]            # Windsor necesita un enlace público directo al mp4
+    cuerpo = json.dumps({"account": cuenta, "action": "create_video_post",
+                         "params": {"video_url": url, "caption": texto[:2200], "is_ai_generated": True}}).encode()
+    req = urllib.request.Request("https://connectors.windsor.ai/tiktok_organic/actions?" + urllib.parse.urlencode({"api_key": clave}),
+                                 data=cuerpo, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=600) as r:
+            return r.read().decode("utf-8", "replace")[:600]
+    except urllib.error.HTTPError as e:
+        raise ErrorIG("Windsor/TikTok respondió %s: %s" % (e.code, e.read().decode("utf-8", "replace")[:300]))
+
+
 def main():
     pend = bandeja.aprobaciones_pendientes()
     if not pend:
@@ -297,6 +313,17 @@ def main():
                     item["fb_error"] = str(e)[:250]
                     bandeja._guardar(bandeja.APROBACIONES, apro)
                     decir(f"Instagram salió bien, pero en Facebook no pude publicar «{titulo}»: {e}. No repitas el ok (se duplicaría Instagram); avisale a Claude.")
+            if os.environ.get("WINDSOR_API_KEY", "").strip() and not item.get("tt_ok"):
+                try:
+                    resp = publicar_tiktok(video, (origen.get("tiktok") or origen.get("ig", "") or titulo))
+                    item["tt_ok"] = True
+                    bandeja._guardar(bandeja.APROBACIONES, apro)
+                    decir(f"Enviado a TikTok: «{titulo}». Por ahora TikTok lo deja en PRIVADO: abrí la app de TikTok y cambialo a público.")
+                    print("   TikTok/Windsor:", resp)
+                except Exception as e:
+                    item["tt_error"] = str(e)[:250]
+                    bandeja._guardar(bandeja.APROBACIONES, apro)
+                    decir(f"En TikTok no pude publicar «{titulo}»: {e}. No repitas el ok; avisale a Claude.")
         except ErrorIG as e:
             item["estado"] = "error"
             item["detalle"] = str(e)[:300]
