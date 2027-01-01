@@ -181,7 +181,7 @@ def _unir_con_transiciones(segs, tr, salida):
           "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", "-r", str(FPS), salida])
 
 
-SFX_OUTRO = False        # pedido del editor (31/12/2026): sin el sonido de golpe/corte al final del video
+SFX_OUTRO = True         # solo el "whoosh" suave del logo; el golpe fuerte del final se sacó a pedido del editor (31/12/2026)
 
 
 def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=6.5, tarjetas=(), outro=None, marca_agua=True):
@@ -239,11 +239,11 @@ def render(audio, palabras, imagenes, titulo, salida, carpeta_tmp, seg_por_foto=
         filtros.append(f"{ult}[c{k}]overlay=x='if(lt(t,{t0 + 0.3:.2f}),24-(1-(t-{t0:.2f})/0.3)*60,24)':y={y_t}:format=auto:enable='between(t,{t0:.2f},{t1:.2f})'[a{k}]")
         ult, k = f"[a{k}]", k + 1
     filtros.append(f"{ult}ass=filename='{ass}':fontsdir='{FUENTES_DIR}'[v]")
-    sfx = os.path.join(RAIZ, "assets", "outro_sfx.wav")
+    sfx = os.path.join(RAIZ, "assets", "outro_sfx_suave.wav")
     if SFX_OUTRO and outro and os.path.exists(sfx):      # sonido de transición + golpe cuando aterriza el logo
         entradas += ["-i", sfx]
         ms = int(max(0.0, t_principal - TR) * 1000)
-        filtros.append(f"[2:a]apad=whole_dur={duracion(base):.3f}[va];[{k}:a]volume=0.7,adelay={ms}|{ms}[sf];[va][sf]amix=inputs=2:normalize=0:duration=longest[ao]")
+        filtros.append(f"[2:a]apad=whole_dur={duracion(base):.3f}[va];[{k}:a]volume=1.6,adelay={ms}|{ms}[sf];[va][sf]amix=inputs=2:normalize=0:duration=longest[ao]")
         mapa_audio, audio_map = "[ao]", ["-shortest"]
     else:
         mapa_audio = "2:a"
