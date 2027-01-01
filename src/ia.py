@@ -320,7 +320,7 @@ def guion(noticia, contexto, tanda, es_futbol):
         largo = "unos 36-40 segundos (entre 100 y 115 palabras); en video corto gana el que no sobra ni una frase"
     if os.getenv("LARGO_SEG", "").isdigit():             # pedido del editor: noticia importante, video más largo
         seg = int(os.environ["LARGO_SEG"])
-        largo = f"unos {seg} segundos (entre {int(seg * 2.7)} y {int(seg * 2.9)} palabras); es una noticia importante con mucho material: desarrollá los hechos con orden (qué pasó, cómo, quiénes, qué se sabe y qué falta saber), sin relleno y sin repetir, y con tono sobrio y respetuoso"
+        largo = f"unos {seg} segundos (entre {int(seg * 2.7)} y {int(seg * 2.9)} palabras); es una noticia importante con mucho material: desarrollá los hechos con orden (qué pasó, cómo, quiénes, qué se sabe y qué falta saber), sin relleno y sin repetir" + ("" if os.getenv("TEMAS") else ", y con tono sobrio y respetuoso")
     prompt = f"""Sos guionista estrella de videos verticales de noticias para el público de Paraguay (TikTok, Reels, Shorts). {saludo}.
 Escribí el guion de UN video de {largo} sobre esta noticia. Se lo va a leer una voz en off, así que tiene que sonar a una persona CONTANDO ALGO A UN AMIGO, no a un locutor leyendo un diario.
 
@@ -442,6 +442,14 @@ def curar_imagenes(titulo, guion, candidatas, sujeto=None):
                          f'Si la imagen muestra otro deporte u otra actividad que la de esa persona (por ejemplo rugby cuando es futbolista), es false. '
                          f'No identifiques a nadie por su cara: juzgá solo por el contexto visible.\n')
         campo_sujeto = ', "es_sujeto": true'
+    temas = [t.strip() for t in os.getenv("TEMAS", "").split("|") if t.strip()]
+    bloque_temas, campo_tema = "", ""
+    if len(temas) > 1:
+        lista = "; ".join(f"{k} = {t}" for k, t in enumerate(temas))
+        bloque_temas = (f'ESTE VIDEO TIENE {len(temas)} TEMAS EN ORDEN ({lista}). Para cada imagen que sirve indicá "tema": el número del tema al que PERTENECE de forma clara '
+                        f'(por sus camisetas, escudos, estadio, hinchada, dirigentes, marca y colores del club: un jugador con la camiseta de un club, su hinchada o sus dirigentes pertenecen a ESE tema). '
+                        f'Una imagen que no sea claramente de uno de los temas NO sirve. Nunca pongas en un tema una foto de otro club. "orden" debe ir primero con todas las del tema 0, luego las del tema 1, etc.\n')
+        campo_tema = ', "tema": 0'
     partes = [{"text": f"""Noticia: {titulo}
 Relato del video: {guion}
 
@@ -456,7 +464,7 @@ Luego ordená las que sirven según el orden en que mejor acompañan el relato (
 Además, para cada imagen que sirve, indicá "fx": la posición horizontal del sujeto principal (0.0 = borde izquierdo, 0.5 = centro, 1.0 = borde derecho), para poder recortarla en vertical sin cortar lo importante.
 Además, para cada imagen que sirve, indicá "caja": [x0,y0,x1,y1] (valores de 0 a 1) = el recuadro que contiene ENTERO al sujeto principal: cabeza completa con pelo/gorra, brazos y manos levantadas y los objetos que sostiene o muestra (copa, trofeo, cartel, camiseta, balón), con un pequeño margen. Si hay varias personas protagonistas, un solo recuadro que las incluya a todas. Lo de esta caja nunca se puede cortar al encuadrar en vertical.
 Además, para cada imagen que sirve, indicá en "roi" hasta 2 recuadros [x0,y0,x1,y1] (valores de 0 a 1) de detalles con valor periodístico que se puedan mostrar como un plano más cercano (una cara, un objeto clave, un cartel legible, la acción principal). Cada recuadro debe cubrir entre el 30 % y el 60 % de la imagen y no cortar al sujeto. Si no hay detalles buenos, [].
-Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve": true, "tipo": "foto", "cortada": false, "fx": 0.5, "caja": [0.2,0.05,0.8,0.95], "roi": [[0.1,0.1,0.6,0.7]]{campo_sujeto}}}], "orden": [indices que sirven, en orden]}}"""}]
+{bloque_temas}Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve": true{campo_tema}, "tipo": "foto", "cortada": false, "fx": 0.5, "caja": [0.2,0.05,0.8,0.95], "roi": [[0.1,0.1,0.6,0.7]]{campo_sujeto}}}], "orden": [indices que sirven, en orden]}}"""}]
     for i, (_, jpg) in enumerate(candidatas):
         partes.append({"text": f"Imagen {i}:"})
         partes.append({"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpg).decode()}})
@@ -488,6 +496,16 @@ Respondé SOLO JSON: {{"analisis": [{{"i": 0, "ve": "descripción corta", "sirve
         for i in res.get("orden", res.get("validas", [])):
             if isinstance(i, int) and 0 <= i < len(candidatas) and i not in out:
                 out.append(i)
+        if len(temas) > 1:
+            tm = {a.get("i"): a.get("tema") for a in res.get("analisis", []) if isinstance(a, dict) and a.get("sirve")}
+            grupos = [[i for i in out if tm.get(i) == k] for k in range(len(temas))]
+            print("      imágenes por tema:", {temas[k]: len(g) for k, g in enumerate(grupos)})
+            if all(grupos):
+                cupo = min(min(len(g) for g in grupos), 4)      # mismo número por tema: el tiempo del video queda parejo
+                out = [i for g in grupos for i in g[:cupo]]
+            else:
+                print("      ! falta material de algún tema")
+                out = [i for g in grupos for i in g]
         tipo = {a.get("i"): (str(a.get("tipo", "foto")).lower(), bool(a.get("cortada"))) for a in res.get("analisis", []) if isinstance(a, dict)}
         # un gráfico o captura con el contenido cortado no se usa; y se abre siempre con una foto real y completa
         descartadas = [i for i in out if tipo.get(i, ("foto", False))[0] != "foto" and tipo.get(i, ("foto", False))[1]]

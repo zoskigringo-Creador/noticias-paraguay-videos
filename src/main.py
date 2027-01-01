@@ -291,7 +291,7 @@ def main():
         if len(partes) > 1:
             a.solo, EXTRAS = partes[0], partes[1:]
             print(f"   varias notas del mismo hecho: la principal + {len(EXTRAS)} más")
-    for _tag, _env in ((r"\[MUSICA=(\w+)\]", "MUSICA"), (r"\[MINFOTOS=(\d+)\]", "MINFOTOS"), (r"\[FOTOS=(tema)\]", "FOTOS_TEMA")):
+    for _tag, _env in ((r"\[MUSICA=(\w+)\]", "MUSICA"), (r"\[MINFOTOS=(\d+)\]", "MINFOTOS"), (r"\[FOTOS=(tema)\]", "FOTOS_TEMA"), (r"\[TEMAS=([^\]]+)\]", "TEMAS")):
         _m = re.search(_tag, a.correccion or "")
         if _m:
             os.environ[_env] = _m.group(1)
